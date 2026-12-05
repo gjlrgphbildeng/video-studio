@@ -1,0 +1,182 @@
+{
+  "workflow_id": "video-studio-prod-assemble",
+  "name": "生产组·长视频合成",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "script_split",
+      "label": "确认章节范围",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 120
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "split_chapters",
+        "script_argv": [
+          "--input",
+          "{{source_path}}",
+          "--out-dir",
+          "source/chapters",
+          "--start",
+          "{{start_chapter}}",
+          "--end",
+          "{{end_chapter}}"
+        ],
+        "timeout": "120"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    },
+    {
+      "id": "script_assemble",
+      "label": "合成长视频",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 240
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "assemble",
+        "script_argv": [
+          "--ids",
+          "{{chapter_ids}}",
+          "--pattern",
+          "video/{id}/episode.mp4",
+          "--script-pattern",
+          "video/{id}/script.json",
+          "--out",
+          "{{output_path}}"
+        ],
+        "timeout": "1800"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-start-script_split",
+      "source": "__start__",
+      "target": "script_split"
+    },
+    {
+      "id": "edge-script_split-script_assemble",
+      "source": "script_split",
+      "target": "script_assemble"
+    },
+    {
+      "id": "edge-script_assemble-end",
+      "source": "script_assemble",
+      "target": "__end__"
+    }
+  ],
+  "variables": [
+    {
+      "key": "source_path",
+      "name": "小说文件",
+      "type": "text",
+      "default": "source/novel.txt",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "start_chapter",
+      "name": "起始章",
+      "type": "text",
+      "default": "1",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "end_chapter",
+      "name": "结束章（0 = 到最后）",
+      "type": "text",
+      "default": "0",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "output_path",
+      "name": "成片路径",
+      "type": "text",
+      "default": "output/novel_long.mp4",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "chapter_ids",
+      "name": "章节列表",
+      "type": "list",
+      "default": "[]",
+      "required": false,
+      "description": "由「确认章节范围」写入",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    }
+  ],
+  "gateways": [],
+  "execution_schemes": [],
+  "start_position": {
+    "x": 300,
+    "y": 40
+  },
+  "end_position": {
+    "x": 300,
+    "y": 360
+  }
+}

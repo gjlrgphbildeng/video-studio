@@ -1,0 +1,176 @@
+{
+  "workflow_id": "video-studio-prod-episode",
+  "name": "生产组·单期成片",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "script_tts",
+      "label": "双人配音",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 120
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "tts",
+        "script_argv": [
+          "--script",
+          "episodes/{{episode_id}}/script.json",
+          "--voices",
+          "assets/cast/cast.json",
+          "--out-dir",
+          "episodes/{{episode_id}}/audio"
+        ],
+        "timeout": "1800"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 2,
+      "auto_retry_interval_seconds": 10
+    },
+    {
+      "id": "script_voice",
+      "label": "声音驱动表情",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 220
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "voice_cues",
+        "script_argv": [
+          "--script",
+          "episodes/{{episode_id}}/script.json",
+          "--audio-dir",
+          "episodes/{{episode_id}}/audio"
+        ],
+        "timeout": "600"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 1,
+      "auto_retry_interval_seconds": 10
+    },
+    {
+      "id": "script_render",
+      "label": "渲染节目",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 320
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "render_parrot",
+        "script_argv": [
+          "--script",
+          "episodes/{{episode_id}}/script.json",
+          "--cast-dir",
+          "assets/cast",
+          "--audio-dir",
+          "episodes/{{episode_id}}/audio",
+          "--out",
+          "episodes/{{episode_id}}/episode.mp4"
+        ],
+        "timeout": "3600"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 1,
+      "auto_retry_interval_seconds": 10
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-start-script_tts",
+      "source": "__start__",
+      "target": "script_tts"
+    },
+    {
+      "id": "edge-script_tts-script_voice",
+      "source": "script_tts",
+      "target": "script_voice"
+    },
+    {
+      "id": "edge-script_voice-script_render",
+      "source": "script_voice",
+      "target": "script_render"
+    },
+    {
+      "id": "edge-script_render-end",
+      "source": "script_render",
+      "target": "__end__"
+    }
+  ],
+  "variables": [
+    {
+      "key": "episode_id",
+      "name": "期号",
+      "type": "text",
+      "default": "e001",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    }
+  ],
+  "gateways": [],
+  "execution_schemes": [],
+  "start_position": {
+    "x": 300,
+    "y": 40
+  },
+  "end_position": {
+    "x": 300,
+    "y": 420
+  }
+}

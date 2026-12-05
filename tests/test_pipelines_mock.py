@@ -1,0 +1,240 @@
+"""Run both pipelines' scripts end-to-end in VS_MOCK mode (no network, no API keys).
+
+Agent outputs are replaced by fixture JSON. Requires ffmpeg/ffprobe and Pillow.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+LIB = ROOT / "resources" / "script-library" / "vs"
+
+pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"),
+                                reason="ffmpeg not installed")
+
+NOVEL = """第一章 夜雨
+天宝三年的秋天，长安下了七日的雨。沈砚站在桥上，等一个不会来的人。
+
+第二章 红伞
+阿蘅从屋檐跃下，红伞在雨里打开。“沈公子，你等的人，不会来了。”
+"""
+
+BIBLE = {
+    "title": "长安夜雨", "style": "电影感厚涂插画，冷色调雨夜",
+    "characters": [
+        {"name": "沈砚", "aliases": ["沈公子"], "appearance": "二十岁青年书生，青衫束发", "voice": "zh-CN-YunxiNeural"},
+        {"name": "阿蘅", "appearance": "十七岁少女，红衣短打，背油纸伞", "voice": "zh-CN-XiaoyiNeural"},
+    ],
+}
+
+
+def shot_script(title):
+    return "```json\n" + json.dumps({"title": title, "shots": [
+        {"image_prompt": "远景，雨夜长安城门", "characters": [], "camera": "push_in",
+         "lines": [{"speaker": "旁白", "text": "天宝三年的秋天，长安下了整整七日的雨，城门口的灯笼忽明忽暗。"}]},
+        {"image_prompt": "中景，书生撑伞立于桥上", "characters": ["沈砚"], "motion": True,
+         "lines": [{"speaker": "沈砚", "text": "再等一刻，就走。"}]},
+    ]}, ensure_ascii=False) + "\n```"
+
+
+CAST = {"show_title": "老教授和鹦鹉", "professor": {"name": "钱教授"}, "parrot": {"name": "豆豆"}}
+EPISODE = {"title": "为什么有闰年？", "lines": [
+    {"speaker": "鹦鹉", "text": "诶，教授，为什么二月有时候有二十九天？", "card": "闰年", "emotion": "好奇"},
+    {"speaker": "教授", "text": "嗯……因为地球绕太阳一圈，大约要三百六十五天又六小时。"},
+    {"speaker": "parrot", "text": "划重点！多出来六小时！"},
+    {"speaker": "professor", "text": "呵呵，攒四年凑成一天，就加在二月。", "card": "四年一闰"},
+], "summary_points": ["一年约365.24天", "四年补一天"]}
+
+
+def run(ws: Path, name: str, *argv: str) -> str:
+    env = {**os.environ, "VS_MOCK": "true", "VIDEO_WIDTH": "640", "VIDEO_HEIGHT": "360", "VIDEO_FPS": "15"}
+    proc = subprocess.run([sys.executable, "-I", str(LIB / name / f"{name}.py"), *argv],
+                          cwd=ws, env=env, capture_output=True, text=True, timeout=600)
+    assert proc.returncode == 0, f"{name} failed:\n{proc.stdout}\n{proc.stderr}"
+    assert "<script_out>" in proc.stdout
+    return proc.stdout
+
+
+def duration(path: Path) -> float:
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                         capture_output=True, text=True, check=True)
+    return float(out.stdout)
+
+
+def test_novel_pipeline(tmp_path: Path):
+    ws = tmp_path
+    (ws / "source").mkdir()
+    (ws / "source/novel.txt").write_text(NOVEL, encoding="utf-8")
+    out = run(ws, "split_chapters", "--input", "source/novel.txt", "--out-dir", "source/chapters",
+              "--digest", "cache/bible_source.md")
+    assert '<WF_VAR>chapter_ids:["0001", "0002"]</WF_VAR>' in out
+    assert "沈砚" in (ws / "cache/bible_source.md").read_text(encoding="utf-8")
+
+    (ws / "meta").mkdir()
+    (ws / "meta/visual_bible.json").write_text(json.dumps(BIBLE, ensure_ascii=False), encoding="utf-8")
+    run(ws, "check_script", "--kind", "bible", "--input", "meta/visual_bible.json")
+    assert "沈公子" in json.loads((ws / "meta/visual_bible.json").read_text(encoding="utf-8"))["voices"]
+
+    for cid in ("0001", "0002"):
+        d = ws / "video" / cid
+        d.mkdir(parents=True)
+        (d / "script.json").write_text(shot_script(f"第{cid}章"), encoding="utf-8")
+        base = f"video/{cid}"
+        run(ws, "check_script", "--kind", "novel", "--input", f"{base}/script.json", "--id", cid)
+        run(ws, "tts", "--script", f"{base}/script.json", "--voices", "meta/visual_bible.json", "--out-dir", f"{base}/audio")
+        run(ws, "voice_cues", "--script", f"{base}/script.json", "--audio-dir", f"{base}/audio", "--annotate-shots")
+        annotated = json.loads((d / "script.json").read_text(encoding="utf-8"))
+        assert all("voice_expression" in s and "voice_beats" in s for s in annotated["shots"])
+        assert "正在交谈" in annotated["shots"][1]["voice_expression"]  # dialogue shot
+        run(ws, "image_gen", "--mode", "shots", "--script", f"{base}/script.json", "--bible", "meta/visual_bible.json",
+            "--out-dir", f"{base}/images")
+        run(ws, "video_gen", "--script", f"{base}/script.json", "--images-dir", f"{base}/images", "--out-dir", f"{base}/clips")
+        run(ws, "render_novel", "--script", f"{base}/script.json", "--audio-dir", f"{base}/audio",
+            "--images-dir", f"{base}/images", "--clips-dir", f"{base}/clips", "--out", f"{base}/episode.mp4")
+        assert duration(d / "episode.mp4") > 5
+        # second run is fully cached
+        again = run(ws, "tts", "--script", f"{base}/script.json", "--voices", "meta/visual_bible.json", "--out-dir", f"{base}/audio")
+        assert "新生成 0 句" in again
+
+    run(ws, "assemble", "--ids", '["0001","0002"]', "--out", "output/long.mp4")
+    total = duration(ws / "output/long.mp4")
+    assert total == pytest.approx(duration(ws / "video/0001/episode.mp4") * 2, rel=0.05)
+    assert (ws / "output/long.chapters.txt").read_text(encoding="utf-8").startswith("00:00 第0001章")
+    assert "再等一刻" in (ws / "output/long.srt").read_text(encoding="utf-8")
+
+
+def test_parrot_pipeline(tmp_path: Path):
+    ws = tmp_path
+    cast_dir = ws / "assets/cast"
+    cast_dir.mkdir(parents=True)
+    (cast_dir / "cast.json").write_text(json.dumps(CAST, ensure_ascii=False), encoding="utf-8")
+    run(ws, "check_script", "--kind", "cast", "--input", "assets/cast/cast.json")
+    run(ws, "image_gen", "--mode", "cast", "--cast", "assets/cast/cast.json", "--out-dir", "assets/cast",
+        "--builtin-flag", "是")
+    for name in ("professor.png", "parrot.png", "bg.png"):
+        assert (cast_dir / name).is_file()
+    assert len(list((cast_dir / "expressions").glob("*.png"))) == 180
+
+    ep = ws / "episodes/e001"
+    ep.mkdir(parents=True)
+    (ep / "script.json").write_text(json.dumps(EPISODE, ensure_ascii=False), encoding="utf-8")
+    out = run(ws, "check_script", "--kind", "parrot", "--input", "episodes/e001/script.json", "--id", "e001",
+              "--cast", "assets/cast/cast.json")
+    assert "4 句" in out
+    run(ws, "tts", "--script", "episodes/e001/script.json", "--voices", "assets/cast/cast.json",
+        "--out-dir", "episodes/e001/audio")
+    run(ws, "voice_cues", "--script", "episodes/e001/script.json", "--audio-dir", "episodes/e001/audio")
+    cues = json.loads((ep / "audio/cues.json").read_text(encoding="utf-8"))["lines"]
+    assert set(cues) == {"l001", "l002", "l003", "l004"}
+    for c in cues.values():
+        assert set(c["mouth"]) >= {"0", "1"}           # lips actually move
+        for ch in ("mouth", "eyes", "brow", "head", "l_mouth", "l_eyes", "l_brow", "l_head"):
+            assert len(c[ch]) == c["frames"], ch
+        assert "1" in c["eyes"] or c["frames"] < 60    # blinks
+    assert [e["expression"] for e in cues["l001"]["events"]] == ["curious"]
+    assert cues["l002"]["events"][0]["expression"] == "think"
+    assert "4" in cues["l002"]["eyes"]                   # half-lidded while thinking
+    assert cues["l003"]["events"][0]["expression"] == "emphasize"
+    assert "3" in cues["l004"]["l_eyes"] or "3" in cues["l004"]["eyes"]  # chuckle
+    out = run(ws, "render_parrot", "--script", "episodes/e001/script.json", "--cast-dir", "assets/cast",
+              "--audio-dir", "episodes/e001/audio", "--out", "episodes/e001/episode.mp4")
+    assert "声音驱动表情" in out
+    assert duration(ep / "episode.mp4") > 8
+    assert (ep / "cover.png").is_file()
+    assert "划重点" in (ep / "episode.srt").read_text(encoding="utf-8")
+
+
+def test_voice_cues_on_real_waveform(tmp_path: Path):
+    """A tone with gaps (speech-like bursts) must open the mouth on bursts and close it in gaps."""
+    audio = tmp_path / "audio"
+    audio.mkdir()
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                    "sine=f=220:d=3,volume='if(lt(mod(t,0.5),0.3),1,0)':eval=frame", str(audio / "l001.mp3")],
+                   check=True)
+    (audio / "timings.json").write_text(json.dumps({"l001": {"file": str(audio / "l001.mp3"), "duration": 3.0,
+                                                              "text": "测试"}}), encoding="utf-8")
+    (tmp_path / "s.json").write_text(json.dumps({"lines": [{"id": "l001", "speaker": "professor", "text": "测试一下。"}]}),
+                                     encoding="utf-8")
+    env = {**os.environ, "VIDEO_FPS": "20"}
+    subprocess.run([sys.executable, "-I", str(LIB / "voice_cues/voice_cues.py"), "--script", "s.json",
+                    "--audio-dir", "audio"], cwd=tmp_path, env=env, check=True, capture_output=True)
+    cue = json.loads((audio / "cues.json").read_text(encoding="utf-8"))["lines"]["l001"]
+    assert not cue["synthetic"]
+    mouth = cue["mouth"]
+    # 6 bursts of 0.3 s separated by 0.2 s gaps -> the mouth opens and closes about 6 times
+    openings = len(re.findall(r"0+[12]", mouth))
+    assert 5 <= openings <= 7, mouth
+    assert 0.45 <= sum(c != "0" for c in mouth) / len(mouth) <= 0.8, mouth
+
+
+def test_check_script_rejects_one_sided_dialogue(tmp_path: Path):
+    bad = {"title": "x", "lines": [{"speaker": "professor", "text": f"第{i}句"} for i in range(6)]}
+    (tmp_path / "s.json").write_text(json.dumps(bad), encoding="utf-8")
+    proc = subprocess.run([sys.executable, "-I", str(LIB / "check_script/check_script.py"), "--kind", "parrot",
+                           "--input", "s.json"], cwd=tmp_path, capture_output=True, text=True)
+    assert proc.returncode == 1
+
+
+SERIES = {"series_title": "老教授和鹦鹉", "audience": "大众", "platforms": ["抖音", "B站"],
+          "episodes": [{"episode_id": "e001", "topic": "为什么有闰年？", "target_minutes": 2}],
+          "notes_for_script": ["鹦鹉开场抛问题"], "notes_for_ops": ["主打抖音切条"], "kpi": {"完播率": "40%"}}
+KIT = {"platforms": [{"platform": "douyin", "titles": ["二月为什么有29天？"], "tags": ["科普"], "cover_text": "闰年的秘密"},
+                     {"platform": "B站", "titles": ["【老教授和鹦鹉】闰年"], "tags": ["科普"]}],
+       "clips": [{"start": "00:03", "end": "00:15", "hook": "多出来的六小时", "platforms": ["douyin"]}],
+       "schedule": [{"date": "2026-12-05", "platform": "douyin", "item": "正片"}]}
+REVIEW = {"verdict": "pass", "summary": "可以发布", "scores": {"完成度": 5},
+          "issues": [], "next_actions": [{"owner": "市场运营组", "action": "按排期发布"}]}
+
+
+def test_org_chain_series(tmp_path: Path):
+    """总制片人 plan -> 剧本组 output -> 生产组 film -> 运营组 kit -> 总制片人 sign-off (agents mocked)."""
+    ws = tmp_path
+    (ws / "plan").mkdir()
+    (ws / "plan/series.json").write_text(json.dumps(SERIES, ensure_ascii=False), encoding="utf-8")
+    out = run(ws, "brief_apply", "--kind", "series", "--input", "plan/series.json")
+    assert '<WF_VAR>episode_ids:["e001"]</WF_VAR>' in out and "<WF_VAR>cast_ready:否</WF_VAR>" in out
+    assert "鹦鹉开场抛问题" in (ws / "plan/notes_script.md").read_text(encoding="utf-8")
+    assert json.loads((ws / "plan/episodes/e001.json").read_text(encoding="utf-8"))["topic"] == "为什么有闰年？"
+
+    test_parrot_pipeline(ws)  # 生产组 cast + 剧本组 script + 生产组 film (writes episodes/e001)
+    out = run(ws, "brief_apply", "--kind", "series", "--input", "plan/series.json")
+    assert "<WF_VAR>cast_ready:是</WF_VAR>" in out
+
+    pub = ws / "episodes/e001/publish"
+    run(ws, "ops_digest", "--kind", "episode", "--id", "e001", "--video", "", "--out-dir", "episodes/e001/publish")
+    assert "[00:0" in (pub / "digest.md").read_text(encoding="utf-8")
+    (pub / "kit.json").write_text(json.dumps(KIT, ensure_ascii=False), encoding="utf-8")
+    run(ws, "ops_package", "--dir", "episodes/e001/publish", "--out-dir", "episodes/e001/publish")
+    assert len(list((pub / "clips").glob("*.mp4"))) == 1
+    assert {p.name for p in (pub / "covers").glob("*.png")} == {"cover_douyin.png", "cover_bilibili.png"}
+    kit_md = (pub / "publish_kit.md").read_text(encoding="utf-8")
+    assert "二月为什么有29天？" in kit_md and "【老教授和鹦鹉】闰年" in kit_md
+
+    run(ws, "production_report", "collect", "--kind", "series", "--plan", "plan/series.json",
+        "--out", "cache/producer/report.md")
+    report = (ws / "cache/producer/report.md").read_text(encoding="utf-8")
+    assert "| e001 |" in report and "切条 1 条" in report
+    (ws / "cache/producer/review.json").write_text(json.dumps(REVIEW, ensure_ascii=False), encoding="utf-8")
+    out = run(ws, "production_report", "render", "--review", "cache/producer/review.json",
+              "--out", "output/producer_review.md")
+    assert "<WF_VAR>producer_verdict:pass</WF_VAR>" in out
+
+
+def test_brief_apply_novel(tmp_path: Path):
+    (tmp_path / "plan").mkdir()
+    (tmp_path / "plan/brief.json").write_text("```json\n" + json.dumps({
+        "project_title": "长安夜雨", "platforms": ["B站", "小红书", "火星台"], "chapter_start": 1, "chapter_end": 5,
+        "compression": "精简", "max_motion": 99, "notes_for_production": "节奏快"}, ensure_ascii=False) + "\n```",
+        encoding="utf-8")
+    out = run(tmp_path, "brief_apply", "--kind", "novel", "--input", "plan/brief.json")
+    assert "<WF_VAR>end_chapter:5</WF_VAR>" in out and "<WF_VAR>max_motion:12</WF_VAR>" in out  # clamped
+    plan = json.loads((tmp_path / "plan/brief.json").read_text(encoding="utf-8"))
+    assert plan["platforms"] == ["bilibili", "xiaohongshu"]

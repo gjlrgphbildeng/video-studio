@@ -1,0 +1,831 @@
+{
+  "workflow_id": "video-studio-producer-series",
+  "name": "总制片人·老教授和鹦鹉节目",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "agent_plan",
+      "label": "节目策划",
+      "node_type": "agent",
+      "agent_type": "vs-producer-series",
+      "system_prompt_template": "",
+      "first_message": "请策划下一批节目。\n\n【节目定位与用户诉求】\n{{show_brief}}\n\n【本批期数】{{episode_count}}\n【受众】{{audience}}\n【平台偏好】{{platforms}}\n\n【已做选题（若有）】\n{{done_topics}}\n\n【市场运营组的数据复盘（若有）】\n{{ops_review}}\n\n\n输出语言：{{language}}（JSON 键名保持英文）。",
+      "position": {
+        "x": 300,
+        "y": 120
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": true,
+      "enable_complete_node_task": false,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": true,
+      "output_file_path": "plan/series.json",
+      "require_non_empty_output": true,
+      "json_output_field": "series_title",
+      "json_output_field_min_chars": 1,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 2,
+      "auto_retry_interval_seconds": 5
+    },
+    {
+      "id": "script_apply",
+      "label": "下发策划",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 220
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "brief_apply",
+        "script_argv": [
+          "--kind",
+          "series",
+          "--input",
+          "plan/series.json"
+        ],
+        "timeout": "30"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    },
+    {
+      "id": "approval_plan",
+      "label": "选题审批",
+      "node_type": "approval",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 320
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    },
+    {
+      "id": "sub_cast",
+      "label": "生产组：角色定妆",
+      "node_type": "subprocess",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 560,
+        "y": 420
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {
+        "language": {
+          "value": "{{language}}",
+          "use_default": false
+        }
+      },
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0,
+      "sub_workflow_id": "video-studio-prod-cast",
+      "sub_scheme_id": "scheme-auto"
+    },
+    {
+      "id": "approval_cast",
+      "label": "角色形象审核",
+      "node_type": "approval",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 560,
+        "y": 520
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    },
+    {
+      "id": "script_ready",
+      "label": "确认排期",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 620
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "brief_apply",
+        "script_argv": [
+          "--kind",
+          "series",
+          "--input",
+          "plan/series.json"
+        ],
+        "timeout": "30"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    },
+    {
+      "id": "sub_script",
+      "label": "剧本组：研究-编剧-核查",
+      "node_type": "subprocess",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 650,
+        "y": 720
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {
+        "episode_id": {
+          "value": "{{episode_id}}",
+          "use_default": false
+        },
+        "audience": {
+          "value": "{{audience}}",
+          "use_default": false
+        },
+        "language": {
+          "value": "{{language}}",
+          "use_default": false
+        }
+      },
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0,
+      "sub_workflow_id": "video-studio-script-episode",
+      "sub_scheme_id": "scheme-auto"
+    },
+    {
+      "id": "approval_episode",
+      "label": "对白审核（逐期）",
+      "node_type": "approval",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 650,
+        "y": 820
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    },
+    {
+      "id": "sub_prod",
+      "label": "生产组：单期成片",
+      "node_type": "subprocess",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 650,
+        "y": 920
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {
+        "episode_id": {
+          "value": "{{episode_id}}",
+          "use_default": false
+        }
+      },
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0,
+      "sub_workflow_id": "video-studio-prod-episode",
+      "sub_scheme_id": null
+    },
+    {
+      "id": "sub_ops",
+      "label": "运营组：发布物料",
+      "node_type": "subprocess",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 650,
+        "y": 1020
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {
+        "kind": {
+          "value": "episode",
+          "use_default": false
+        },
+        "episode_id": {
+          "value": "{{episode_id}}",
+          "use_default": false
+        },
+        "ops_dir": {
+          "value": "episodes/{{episode_id}}/publish",
+          "use_default": false
+        },
+        "platforms": {
+          "value": "{{platforms}}",
+          "use_default": false
+        },
+        "language": {
+          "value": "{{language}}",
+          "use_default": false
+        }
+      },
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0,
+      "sub_workflow_id": "video-studio-ops-kit",
+      "sub_scheme_id": "scheme-auto"
+    },
+    {
+      "id": "script_report",
+      "label": "汇总验收材料",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 1120
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "production_report",
+        "script_argv": [
+          "collect",
+          "--kind",
+          "series",
+          "--plan",
+          "plan/series.json",
+          "--out",
+          "cache/producer/report.md"
+        ],
+        "timeout": "300"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    },
+    {
+      "id": "agent_review",
+      "label": "总制片人验收",
+      "node_type": "agent",
+      "agent_type": "vs-producer-review",
+      "system_prompt_template": "",
+      "first_message": "请验收本次制作。\n\n【立项 / 策划】\n{{plan_doc}}\n\n【生产事实汇总】\n{{report_doc}}\n\n\n输出语言：{{language}}（JSON 键名保持英文）。",
+      "position": {
+        "x": 300,
+        "y": 1220
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": true,
+      "enable_complete_node_task": false,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": true,
+      "output_file_path": "cache/producer/review.json",
+      "require_non_empty_output": true,
+      "json_output_field": "summary",
+      "json_output_field_min_chars": 10,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 2,
+      "auto_retry_interval_seconds": 5
+    },
+    {
+      "id": "script_verdict",
+      "label": "生成验收意见",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 1320
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "production_report",
+        "script_argv": [
+          "render",
+          "--review",
+          "cache/producer/review.json",
+          "--out",
+          "output/producer_review.md"
+        ],
+        "timeout": "60"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    },
+    {
+      "id": "approval_final",
+      "label": "总制片人终审",
+      "node_type": "approval",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 1420
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-start-agent_plan",
+      "source": "__start__",
+      "target": "agent_plan"
+    },
+    {
+      "id": "edge-agent_plan-script_apply",
+      "source": "agent_plan",
+      "target": "script_apply"
+    },
+    {
+      "id": "edge-script_apply-approval_plan",
+      "source": "script_apply",
+      "target": "approval_plan"
+    },
+    {
+      "id": "edge-approval_plan-gw_cast",
+      "source": "approval_plan",
+      "target": "gw_cast"
+    },
+    {
+      "id": "edge-cast-ready",
+      "source": "gw_cast",
+      "target": "script_ready",
+      "condition": {
+        "expression": "{{cast_ready}}==是",
+        "label": "角色已就绪",
+        "is_default": false
+      }
+    },
+    {
+      "id": "edge-cast-make",
+      "source": "gw_cast",
+      "target": "sub_cast",
+      "condition": {
+        "expression": "",
+        "label": "需要定妆",
+        "is_default": true
+      }
+    },
+    {
+      "id": "edge-sub_cast-approval_cast",
+      "source": "sub_cast",
+      "target": "approval_cast"
+    },
+    {
+      "id": "edge-approval_cast-script_ready",
+      "source": "approval_cast",
+      "target": "script_ready"
+    },
+    {
+      "id": "edge-script_ready-gw_episodes",
+      "source": "script_ready",
+      "target": "gw_episodes"
+    },
+    {
+      "id": "edge-loop-script",
+      "source": "gw_episodes",
+      "target": "sub_script",
+      "condition": {
+        "expression": "for episode_id in episode_ids",
+        "label": "逐期",
+        "is_default": false
+      }
+    },
+    {
+      "id": "edge-sub_script-approval_episode",
+      "source": "sub_script",
+      "target": "approval_episode"
+    },
+    {
+      "id": "edge-approval_episode-sub_prod",
+      "source": "approval_episode",
+      "target": "sub_prod"
+    },
+    {
+      "id": "edge-sub_prod-sub_ops",
+      "source": "sub_prod",
+      "target": "sub_ops"
+    },
+    {
+      "id": "edge-ops-loop",
+      "source": "sub_ops",
+      "target": "gw_episodes"
+    },
+    {
+      "id": "edge-loop-report",
+      "source": "gw_episodes",
+      "target": "script_report",
+      "condition": {
+        "label": "全部完成",
+        "is_default": true
+      }
+    },
+    {
+      "id": "edge-script_report-agent_review",
+      "source": "script_report",
+      "target": "agent_review"
+    },
+    {
+      "id": "edge-agent_review-script_verdict",
+      "source": "agent_review",
+      "target": "script_verdict"
+    },
+    {
+      "id": "edge-script_verdict-approval_final",
+      "source": "script_verdict",
+      "target": "approval_final"
+    },
+    {
+      "id": "edge-approval_final-end",
+      "source": "approval_final",
+      "target": "__end__"
+    }
+  ],
+  "variables": [
+    {
+      "key": "show_brief",
+      "name": "节目定位与诉求",
+      "type": "textarea",
+      "default": "面向大众的轻松科普：每期回答一个生活中常见的「为什么」。",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "episode_count",
+      "name": "本批期数",
+      "type": "text",
+      "default": "3",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "audience",
+      "name": "受众",
+      "type": "select",
+      "default": "大众",
+      "required": true,
+      "description": "",
+      "options": [
+        "大众",
+        "中小学生",
+        "职场人",
+        "老年人"
+      ],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "platforms",
+      "name": "平台偏好",
+      "type": "text",
+      "default": "抖音、视频号、B站",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "done_topics",
+      "name": "已做选题",
+      "type": "textarea",
+      "default": "",
+      "required": false,
+      "description": "每行一个，避免重复",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "language",
+      "name": "输出语言",
+      "type": "text",
+      "default": "中文",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "ops_review",
+      "name": "数据复盘",
+      "type": "file",
+      "default": "ops/review.md",
+      "required": false,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    },
+    {
+      "key": "plan_doc",
+      "name": "策划文件",
+      "type": "file",
+      "default": "plan/series.json",
+      "required": false,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    },
+    {
+      "key": "report_doc",
+      "name": "生产事实",
+      "type": "file",
+      "default": "cache/producer/report.md",
+      "required": false,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    },
+    {
+      "key": "episode_ids",
+      "name": "期号列表",
+      "type": "list",
+      "default": "[]",
+      "required": false,
+      "description": "由策划写入",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    },
+    {
+      "key": "episode_id",
+      "name": "当前期号",
+      "type": "text",
+      "default": "",
+      "required": false,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    },
+    {
+      "key": "cast_ready",
+      "name": "角色是否就绪",
+      "type": "text",
+      "default": "否",
+      "required": false,
+      "description": "由策划写入",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    },
+    {
+      "key": "project_title",
+      "name": "节目名",
+      "type": "text",
+      "default": "",
+      "required": false,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    }
+  ],
+  "gateways": [
+    {
+      "id": "gw_cast",
+      "gateway_type": "condition",
+      "label": "角色是否就绪",
+      "position": {
+        "x": 300,
+        "y": 420
+      },
+      "converge_gateway_id": null
+    },
+    {
+      "id": "gw_episodes",
+      "gateway_type": "loop",
+      "label": "逐期制作",
+      "position": {
+        "x": 300,
+        "y": 720
+      },
+      "converge_gateway_id": null
+    }
+  ],
+  "execution_schemes": [
+    {
+      "id": "scheme-producer-auto",
+      "name": "策划后全自动（仅选题审批与终审）",
+      "selected_node_ids": [
+        "agent_plan",
+        "script_apply",
+        "approval_plan",
+        "sub_cast",
+        "script_ready",
+        "sub_script",
+        "sub_prod",
+        "sub_ops",
+        "script_report",
+        "agent_review",
+        "script_verdict",
+        "approval_final"
+      ],
+      "created_at": "2026-12-03T06:00:00+08:00",
+      "updated_at": "2026-12-03T06:00:00+08:00"
+    },
+    {
+      "id": "scheme-producer-plan",
+      "name": "只做策划",
+      "selected_node_ids": [
+        "agent_plan",
+        "script_apply",
+        "approval_plan"
+      ],
+      "created_at": "2026-12-03T06:00:00+08:00",
+      "updated_at": "2026-12-03T06:00:00+08:00"
+    }
+  ],
+  "start_position": {
+    "x": 300,
+    "y": 40
+  },
+  "end_position": {
+    "x": 300,
+    "y": 1520
+  }
+}

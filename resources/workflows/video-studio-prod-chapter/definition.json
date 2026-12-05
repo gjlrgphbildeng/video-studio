@@ -1,0 +1,297 @@
+{
+  "workflow_id": "video-studio-prod-chapter",
+  "name": "生产组·单章成片",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "script_tts",
+      "label": "配音",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 120
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "tts",
+        "script_argv": [
+          "--script",
+          "video/{{chapter_id}}/script.json",
+          "--voices",
+          "meta/visual_bible.json",
+          "--out-dir",
+          "video/{{chapter_id}}/audio"
+        ],
+        "timeout": "1800"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 2,
+      "auto_retry_interval_seconds": 10
+    },
+    {
+      "id": "script_voice",
+      "label": "声音驱动表情",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 220
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "voice_cues",
+        "script_argv": [
+          "--script",
+          "video/{{chapter_id}}/script.json",
+          "--audio-dir",
+          "video/{{chapter_id}}/audio",
+          "--annotate-shots"
+        ],
+        "timeout": "600"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 1,
+      "auto_retry_interval_seconds": 10
+    },
+    {
+      "id": "script_images",
+      "label": "生成镜头画面",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 320
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "image_gen",
+        "script_argv": [
+          "--mode",
+          "shots",
+          "--script",
+          "video/{{chapter_id}}/script.json",
+          "--bible",
+          "meta/visual_bible.json",
+          "--out-dir",
+          "video/{{chapter_id}}/images"
+        ],
+        "timeout": "3600"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 2,
+      "auto_retry_interval_seconds": 10
+    },
+    {
+      "id": "script_clips",
+      "label": "关键镜头视频（可选）",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 420
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "video_gen",
+        "script_argv": [
+          "--script",
+          "video/{{chapter_id}}/script.json",
+          "--images-dir",
+          "video/{{chapter_id}}/images",
+          "--out-dir",
+          "video/{{chapter_id}}/clips",
+          "--max-shots",
+          "{{max_motion}}"
+        ],
+        "timeout": "7200"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 1,
+      "auto_retry_interval_seconds": 10
+    },
+    {
+      "id": "script_render",
+      "label": "渲染本章",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 520
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "render_novel",
+        "script_argv": [
+          "--script",
+          "video/{{chapter_id}}/script.json",
+          "--audio-dir",
+          "video/{{chapter_id}}/audio",
+          "--images-dir",
+          "video/{{chapter_id}}/images",
+          "--clips-dir",
+          "video/{{chapter_id}}/clips",
+          "--out",
+          "video/{{chapter_id}}/episode.mp4"
+        ],
+        "timeout": "3600"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 1,
+      "auto_retry_interval_seconds": 10
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-start-script_tts",
+      "source": "__start__",
+      "target": "script_tts"
+    },
+    {
+      "id": "edge-script_tts-script_voice",
+      "source": "script_tts",
+      "target": "script_voice"
+    },
+    {
+      "id": "edge-script_voice-script_images",
+      "source": "script_voice",
+      "target": "script_images"
+    },
+    {
+      "id": "edge-script_images-script_clips",
+      "source": "script_images",
+      "target": "script_clips"
+    },
+    {
+      "id": "edge-script_clips-script_render",
+      "source": "script_clips",
+      "target": "script_render"
+    },
+    {
+      "id": "edge-script_render-end",
+      "source": "script_render",
+      "target": "__end__"
+    }
+  ],
+  "variables": [
+    {
+      "key": "chapter_id",
+      "name": "章节编号",
+      "type": "text",
+      "default": "0001",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "max_motion",
+      "name": "本章最多动态镜头",
+      "type": "text",
+      "default": "0",
+      "required": true,
+      "description": "需配置视频接口；会产生费用",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    }
+  ],
+  "gateways": [],
+  "execution_schemes": [
+    {
+      "id": "scheme-rerender",
+      "name": "只重新渲染",
+      "selected_node_ids": [
+        "script_render"
+      ],
+      "created_at": "2026-12-03T06:00:00+08:00",
+      "updated_at": "2026-12-03T06:00:00+08:00"
+    }
+  ],
+  "start_position": {
+    "x": 300,
+    "y": 40
+  },
+  "end_position": {
+    "x": 300,
+    "y": 620
+  }
+}

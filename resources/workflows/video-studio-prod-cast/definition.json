@@ -1,0 +1,269 @@
+{
+  "workflow_id": "video-studio-prod-cast",
+  "name": "生产组·角色定妆（老教授和鹦鹉）",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "agent_cast",
+      "label": "角色与美术设定",
+      "node_type": "agent",
+      "agent_type": "vs-parrot-art-director",
+      "system_prompt_template": "",
+      "first_message": "请为节目定下两位主角和演播室。\n\n【节目风格】\n{{show_style}}\n\n【老教授简介】\n{{professor_brief}}\n\n【鹦鹉简介】\n{{parrot_brief}}\n\n【总制片人给生产组的要求】\n{{notes_production}}\n\n\n输出语言：{{language}}（JSON 键名保持英文）。",
+      "position": {
+        "x": 300,
+        "y": 140
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": true,
+      "enable_complete_node_task": false,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": true,
+      "output_file_path": "assets/cast/cast.json",
+      "require_non_empty_output": true,
+      "json_output_field": "show_title",
+      "json_output_field_min_chars": 1,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 2,
+      "auto_retry_interval_seconds": 5
+    },
+    {
+      "id": "script_check_cast",
+      "label": "校验设定",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 260
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "check_script",
+        "script_argv": [
+          "--kind",
+          "cast",
+          "--input",
+          "assets/cast/cast.json"
+        ],
+        "timeout": "30"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    },
+    {
+      "id": "script_cast_art",
+      "label": "生成角色、背景与表情图",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 380
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "image_gen",
+        "script_argv": [
+          "--mode",
+          "cast",
+          "--cast",
+          "assets/cast/cast.json",
+          "--out-dir",
+          "assets/cast",
+          "--builtin-flag",
+          "{{use_builtin_art}}"
+        ],
+        "timeout": "900"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 1,
+      "auto_retry_interval_seconds": 10
+    },
+    {
+      "id": "approval_cast",
+      "label": "审核角色形象",
+      "node_type": "approval",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 500
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-start-agent_cast",
+      "source": "__start__",
+      "target": "agent_cast"
+    },
+    {
+      "id": "edge-agent_cast-script_check_cast",
+      "source": "agent_cast",
+      "target": "script_check_cast"
+    },
+    {
+      "id": "edge-script_check_cast-script_cast_art",
+      "source": "script_check_cast",
+      "target": "script_cast_art"
+    },
+    {
+      "id": "edge-script_cast_art-approval_cast",
+      "source": "script_cast_art",
+      "target": "approval_cast"
+    },
+    {
+      "id": "edge-approval_cast-end",
+      "source": "approval_cast",
+      "target": "__end__"
+    }
+  ],
+  "variables": [
+    {
+      "key": "show_style",
+      "name": "节目风格",
+      "type": "textarea",
+      "default": "温馨书房演播室，扁平卡通风，暖色调",
+      "required": false,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "professor_brief",
+      "name": "老教授简介",
+      "type": "textarea",
+      "default": "七十岁的退休历史系教授，满头白发、圆眼镜、白胡子、粗花呢西装配红领结；博学，慢条斯理，爱讲典故，偶尔冷幽默",
+      "required": false,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "parrot_brief",
+      "name": "鹦鹉简介",
+      "type": "textarea",
+      "default": "一只绿色的亚马逊鹦鹉，红色头顶，围蓝围巾；嘴快好奇、爱抢话，总把重点重复一遍，偶尔说错闹笑话",
+      "required": false,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "use_builtin_art",
+      "name": "使用内置卡通形象",
+      "type": "select",
+      "default": "是",
+      "required": true,
+      "description": "是：零成本内置画风（含 90 张表情图）；否：用图片接口生成（无表情图，渲染为跳动动画）",
+      "options": [
+        "是",
+        "否"
+      ],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "language",
+      "name": "输出语言",
+      "type": "text",
+      "default": "中文",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "notes_production",
+      "name": "制片给生产组的要求",
+      "type": "file",
+      "default": "plan/notes_production.md",
+      "required": false,
+      "description": "由总制片人立项时写入；单独运行时可不存在",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    }
+  ],
+  "gateways": [],
+  "execution_schemes": [
+    {
+      "id": "scheme-auto",
+      "name": "制片调用（无审核）",
+      "selected_node_ids": [
+        "agent_cast",
+        "script_check_cast",
+        "script_cast_art"
+      ],
+      "created_at": "2026-12-03T06:00:00+08:00",
+      "updated_at": "2026-12-03T06:00:00+08:00"
+    }
+  ],
+  "start_position": {
+    "x": 300,
+    "y": 40
+  },
+  "end_position": {
+    "x": 300,
+    "y": 620
+  }
+}

@@ -1,0 +1,364 @@
+{
+  "workflow_id": "video-studio-script-episode",
+  "name": "剧本组·单期脚本（研究-编剧-核查）",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "agent_research",
+      "label": "研究事实底稿",
+      "node_type": "agent",
+      "agent_type": "vs-parrot-researcher",
+      "system_prompt_template": "",
+      "first_message": "请为本期节目整理事实底稿。\n\n【总制片人的本期策划（若有，以此为准）】\n{{plan_file}}\n\n【主题】{{topic}}\n【受众】{{audience}}\n【想讲的角度 / 必讲的点】\n{{angle}}\n\n【总制片人给剧本组的要求】\n{{notes_script}}\n\n【用户提供的参考资料（可能为空）】\n{{materials}}\n\n\n输出语言：{{language}}（JSON 键名保持英文）。",
+      "position": {
+        "x": 300,
+        "y": 140
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": true,
+      "enable_complete_node_task": false,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": true,
+      "output_file_path": "episodes/{{episode_id}}/facts.json",
+      "require_non_empty_output": true,
+      "json_output_field": "summary",
+      "json_output_field_min_chars": 10,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 2,
+      "auto_retry_interval_seconds": 5
+    },
+    {
+      "id": "agent_write",
+      "label": "编写对白",
+      "node_type": "agent",
+      "agent_type": "vs-parrot-writer",
+      "system_prompt_template": "",
+      "first_message": "请根据事实底稿写本期对白。\n\n【期号】{{episode_id}}\n【受众】{{audience}}\n【目标时长】{{target_minutes}} 分钟（若本期策划另有规定，以策划为准）\n\n【总制片人的本期策划】\n{{plan_file}}\n\n【总制片人给剧本组的要求】\n{{notes_script}}\n\n【角色设定】\n{{cast_file}}\n\n【事实底稿】\n{{facts_file}}\n\n\n输出语言：{{language}}（JSON 键名保持英文）。",
+      "position": {
+        "x": 300,
+        "y": 260
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": true,
+      "enable_complete_node_task": false,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": true,
+      "output_file_path": "episodes/{{episode_id}}/draft.json",
+      "require_non_empty_output": true,
+      "json_output_field": "lines.0.text",
+      "json_output_field_min_chars": 2,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 2,
+      "auto_retry_interval_seconds": 5
+    },
+    {
+      "id": "agent_factcheck",
+      "label": "事实核查",
+      "node_type": "agent",
+      "agent_type": "vs-parrot-factchecker",
+      "system_prompt_template": "",
+      "first_message": "请核查对白初稿并输出终稿。\n\n【事实底稿】\n{{facts_file}}\n\n【对白初稿】\n{{draft_file}}\n\n\n输出语言：{{language}}（JSON 键名保持英文）。",
+      "position": {
+        "x": 300,
+        "y": 380
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": true,
+      "enable_complete_node_task": false,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": true,
+      "output_file_path": "episodes/{{episode_id}}/script.json",
+      "require_non_empty_output": true,
+      "json_output_field": "lines.0.text",
+      "json_output_field_min_chars": 2,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 2,
+      "auto_retry_interval_seconds": 5
+    },
+    {
+      "id": "script_check",
+      "label": "校验脚本",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 500
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "check_script",
+        "script_argv": [
+          "--kind",
+          "parrot",
+          "--input",
+          "episodes/{{episode_id}}/script.json",
+          "--id",
+          "{{episode_id}}",
+          "--cast",
+          "assets/cast/cast.json"
+        ],
+        "timeout": "30"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    },
+    {
+      "id": "approval_script",
+      "label": "审核对白",
+      "node_type": "approval",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 620
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-start-agent_research",
+      "source": "__start__",
+      "target": "agent_research"
+    },
+    {
+      "id": "edge-agent_research-agent_write",
+      "source": "agent_research",
+      "target": "agent_write"
+    },
+    {
+      "id": "edge-agent_write-agent_factcheck",
+      "source": "agent_write",
+      "target": "agent_factcheck"
+    },
+    {
+      "id": "edge-agent_factcheck-script_check",
+      "source": "agent_factcheck",
+      "target": "script_check"
+    },
+    {
+      "id": "edge-script_check-approval_script",
+      "source": "script_check",
+      "target": "approval_script"
+    },
+    {
+      "id": "edge-approval_script-end",
+      "source": "approval_script",
+      "target": "__end__"
+    }
+  ],
+  "variables": [
+    {
+      "key": "episode_id",
+      "name": "期号",
+      "type": "text",
+      "default": "e001",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "topic",
+      "name": "本期主题",
+      "type": "text",
+      "default": "",
+      "required": false,
+      "description": "由总制片人策划时可留空（读取 plan/episodes/{期号}.json）",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "audience",
+      "name": "受众",
+      "type": "select",
+      "default": "大众",
+      "required": true,
+      "description": "",
+      "options": [
+        "大众",
+        "中小学生",
+        "职场人",
+        "老年人"
+      ],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "target_minutes",
+      "name": "目标时长（分钟）",
+      "type": "text",
+      "default": "5",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "angle",
+      "name": "角度与必讲点",
+      "type": "textarea",
+      "default": "",
+      "required": false,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "materials",
+      "name": "参考资料",
+      "type": "textarea",
+      "default": "",
+      "required": false,
+      "description": "涉及最新数据时强烈建议粘贴可靠资料",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "language",
+      "name": "输出语言",
+      "type": "text",
+      "default": "中文",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "plan_file",
+      "name": "本期策划",
+      "type": "file",
+      "default": "plan/episodes/{{episode_id}}.json",
+      "required": false,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    },
+    {
+      "key": "cast_file",
+      "name": "角色设定",
+      "type": "file",
+      "default": "assets/cast/cast.json",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    },
+    {
+      "key": "facts_file",
+      "name": "事实底稿",
+      "type": "file",
+      "default": "episodes/{{episode_id}}/facts.json",
+      "required": false,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    },
+    {
+      "key": "draft_file",
+      "name": "对白初稿",
+      "type": "file",
+      "default": "episodes/{{episode_id}}/draft.json",
+      "required": false,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    },
+    {
+      "key": "notes_script",
+      "name": "制片给剧本组的要求",
+      "type": "file",
+      "default": "plan/notes_script.md",
+      "required": false,
+      "description": "由总制片人立项时写入；单独运行时可不存在",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    }
+  ],
+  "gateways": [],
+  "execution_schemes": [
+    {
+      "id": "scheme-auto",
+      "name": "制片调用（无审核）",
+      "selected_node_ids": [
+        "agent_research",
+        "agent_write",
+        "agent_factcheck",
+        "script_check"
+      ],
+      "created_at": "2026-12-03T06:00:00+08:00",
+      "updated_at": "2026-12-03T06:00:00+08:00"
+    }
+  ],
+  "start_position": {
+    "x": 300,
+    "y": 40
+  },
+  "end_position": {
+    "x": 300,
+    "y": 740
+  }
+}

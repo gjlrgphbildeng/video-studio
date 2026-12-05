@@ -1,0 +1,198 @@
+"""Static checks that mirror DeterminFlow Core's workflow validator rules.
+
+Run without Core:  python -m pytest -q tests
+With Core checked out, also run the official validator:
+  python /path/to/determinflow/src/core/defaults/skills/workflow-guide/scripts/validate_definition.py resources/workflows
+"""
+from __future__ import annotations
+
+import ast
+import json
+import re
+import tomllib
+from collections import defaultdict, deque
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+RES = ROOT / "resources"
+WORKFLOWS = sorted((RES / "workflows").glob("*/definition.json"))
+PLACEHOLDER = re.compile(r"{{\s*([A-Za-z0-9_.\[\]-]+)\s*}}")
+SCRIPTS = RES / "script-library"
+
+
+def load(path: Path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_manifest_points_at_existing_resources():
+    manifest = tomllib.loads((ROOT / "extension.toml").read_text(encoding="utf-8"))
+    assert manifest["extension"]["id"] == "video-studio"
+    assert manifest["extension"]["api_version"] == "1"
+    for rel in manifest["resources"].values():
+        assert (ROOT / rel).exists(), rel
+    # frozen desktop backend has no pip: media deps live in an external Python
+    assert "installation" not in manifest
+    assert (ROOT / "requirements.txt").is_file()
+    schema = load(ROOT / manifest["settings"]["schema"])
+    allowed = {"string", "number", "integer", "boolean"}
+    for key, spec in schema["properties"].items():
+        assert re.fullmatch(r"[A-Z][A-Z0-9_]*", key), key
+        assert spec["type"] in allowed, key
+        if spec.get("format"):
+            assert spec["format"] in {"password", "uri", "multiline"}, key
+
+
+def test_agents_reference_existing_prompts():
+    agents = load(RES / "agents.json")["agents"]
+    prompts = load(RES / "prompts.json")["agents"]
+    for name, agent in agents.items():
+        assert agent["prompt_template"] in prompts, name
+    for name, tpl in prompts.items():
+        names = [s["name"] for s in tpl["sections"]]
+        assert len(names) == len(set(names)), name
+        for sec in tpl["sections"]:
+            for ph in PLACEHOLDER.findall(sec["content"]):
+                assert ph == "session_meta", f"{name}.{sec['name']} uses unregistered {{{{{ph}}}}}"
+
+
+def test_scripts_are_portable():
+    """Plugin scripts must not import Core, the backend package, or sibling script dirs."""
+    for path in SCRIPTS.rglob("*.py"):
+        assert path.stem == path.parent.name, f"entry must match directory: {path}"
+        assert (path.parent / "SCRIPT.md").is_file(), path
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        siblings = {p.name for p in path.parent.parent.iterdir()}
+        for node in ast.walk(tree):
+            mods = []
+            if isinstance(node, ast.Import):
+                mods = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                mods = [node.module or ""]
+            for mod in mods:
+                top = mod.split(".")[0]
+                assert top != "src", path
+                assert top not in siblings, f"{path} imports sibling {top}"
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=[p.parent.name for p in WORKFLOWS])
+def test_workflow_structure(path: Path):
+    wf = load(path)
+    agents = load(RES / "agents.json")["agents"]
+    assert wf["workflow_id"] == path.parent.name
+    nodes = {n["id"]: n for n in wf["nodes"]}
+    gws = {g["id"]: g for g in wf["gateways"]}
+    assert len(nodes) == len(wf["nodes"]) and not set(nodes) & set(gws)
+    keys = [v["key"] for v in wf["variables"]]
+    assert len(keys) == len(set(keys)) and not any(k.startswith("_") for k in keys)
+
+    out_edges, in_edges = defaultdict(list), defaultdict(list)
+    for e in wf["edges"]:
+        out_edges[e["source"]].append(e)
+        in_edges[e["target"]].append(e)
+        for end in (e["source"], e["target"]):
+            assert end in nodes or end in gws or end in ("__start__", "__end__"), end
+
+    for nid, n in nodes.items():
+        assert n["label"] and {"x", "y"} <= set(n["position"])
+        assert len(out_edges[nid]) == 1, f"{nid} must have exactly one out edge"
+        assert in_edges[nid], f"{nid} has no in edge"
+        if n["node_type"] == "agent":
+            assert n["agent_type"] in agents, n["agent_type"]
+            assert bool(n["json_output_field"]) == bool(n["json_output_field_min_chars"])
+        if n["node_type"] == "script":
+            p = n["node_params"]
+            assert isinstance(p["script_argv"], list) and "script_args" not in p
+            entry = SCRIPTS / p["script_group"] / p["script_name"] / f"{p['script_name']}.py"
+            assert entry.is_file(), entry
+            assert int(p["timeout"]) > 0
+    for gid, g in gws.items():
+        outs = out_edges[gid]
+        if g["gateway_type"] == "loop":
+            assert len(outs) == 2
+            assert sum(bool(e.get("condition", {}).get("is_default")) for e in outs) == 1
+            body = [e for e in outs if not e["condition"].get("is_default")][0]
+            assert body["condition"]["expression"].startswith("for ")
+            loop_var = body["condition"]["expression"].split()[1]
+            assert loop_var in keys, f"loop variable {loop_var} not declared"
+
+    # every node reachable from start, end reachable from every node
+    seen, q = {"__start__"}, deque(["__start__"])
+    while q:
+        cur = q.popleft()
+        for e in out_edges[cur]:
+            if e["target"] not in seen:
+                seen.add(e["target"])
+                q.append(e["target"])
+    assert set(nodes) | set(gws) | {"__end__"} <= seen
+
+    declared = set(keys)
+    for n in wf["nodes"]:
+        for raw in PLACEHOLDER.findall(json.dumps(n, ensure_ascii=False)):
+            root = raw.split("[", 1)[0].split(".", 1)[0]
+            if not raw.startswith("_system."):
+                assert root in declared, f"{n['id']} references undeclared {{{{{raw}}}}}"
+    for s in wf["execution_schemes"]:
+        assert set(s["selected_node_ids"]) <= set(nodes), s["name"]
+
+
+# ---------------------------------------------------------------- organisation / subprocess rules
+ALL = {load(p)["workflow_id"]: load(p) for p in WORKFLOWS}
+
+
+def test_workflow_ids_are_prefixed():
+    """Core does not rewrite node.sub_workflow_id, so every ID must already carry the plugin prefix."""
+    for wid in ALL:
+        assert wid.startswith("video-studio-"), wid
+
+
+def test_subprocess_targets_are_valid():
+    children = set()
+    for wid, wf in ALL.items():
+        for n in wf["nodes"]:
+            if n["node_type"] != "subprocess":
+                continue
+            target = n["sub_workflow_id"]
+            assert target in ALL, f"{wid}.{n['id']} -> missing {target}"
+            assert target != wid
+            children.add(target)
+            child = ALL[target]
+            if n.get("sub_scheme_id"):
+                assert n["sub_scheme_id"] in {s["id"] for s in child["execution_schemes"]}, (wid, n["id"])
+            child_vars = {v["key"] for v in child["variables"]}
+            for key, spec in n["sub_workflow_params"].items():
+                assert key in child_vars, f"{wid}.{n['id']} passes unknown {key} to {target}"
+                assert set(spec) == {"value", "use_default"}
+    for target in children:
+        # Core: subprocess children cannot run loop / parallel gateways
+        assert all(g["gateway_type"] == "condition" for g in ALL[target]["gateways"]), target
+        # producer calls must be able to skip the department's own approvals
+        if any(n["node_type"] == "approval" for n in ALL[target]["nodes"]):
+            assert any(s["id"] == "scheme-auto" for s in ALL[target]["execution_schemes"]), target
+
+
+def test_auto_schemes_skip_every_approval():
+    for wid, wf in ALL.items():
+        approvals = {n["id"] for n in wf["nodes"] if n["node_type"] == "approval"}
+        for s in wf["execution_schemes"]:
+            if s["id"] == "scheme-auto":
+                assert not approvals & set(s["selected_node_ids"]), wid
+
+
+def test_org_chart_is_complete():
+    names = {wid: wf["name"] for wid, wf in ALL.items()}
+    assert any(n.startswith("总制片人") for n in names.values())
+    for dept in ("剧本组", "生产组", "运营组"):
+        assert any(n.startswith(dept) for n in names.values()), dept
+
+
+def test_media_scripts_reexec_with_external_python():
+    lib = ROOT / "resources" / "script-library" / "vs"
+    for name in ("image_gen", "ops_package", "render_novel", "render_parrot"):
+        src = (lib / name / f"{name}.py").read_text(encoding="utf-8")
+        assert src.index('_media_python_or_reexec(("PIL",))') < src.index("from PIL import")
+    tts = (lib / "tts" / "tts.py").read_text(encoding="utf-8")
+    assert '_media_python_or_reexec(("edge_tts",))' in tts
+    schema = json.loads((ROOT / "settings.schema.json").read_text(encoding="utf-8"))
+    assert "MEDIA_PYTHON" in schema["properties"]

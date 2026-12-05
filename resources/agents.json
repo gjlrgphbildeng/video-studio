@@ -1,0 +1,256 @@
+{
+  "version": "1.0",
+  "description": "Video Studio agent definitions",
+  "agents": {
+    "vs-visual-director": {
+      "description": "视觉总监：产出小说视频的视觉圣经（画风、角色固定外观、配音音色）",
+      "prompt_template": "vs-visual-director",
+      "tools": null,
+      "disallowed_tools": null,
+      "max_turns": 30,
+      "system_prompt_template": "",
+      "copy_main_workspace": false,
+      "available_for_sub_session": true,
+      "visible_skill_group_ids": [],
+      "visible_rule_group_ids": [],
+      "model_params": {
+        "thinking_enabled": true,
+        "reasoning_effort": "medium",
+        "temperature": 0.6,
+        "top_p": 1,
+        "presence_penalty": 0,
+        "thinking_budget": null,
+        "response_format": {
+          "type": "json_object"
+        }
+      }
+    },
+    "vs-novel-adapter": {
+      "description": "小说视频编剧兼分镜师：把一章小说改编为旁白/对白 + 生图提示词的分镜脚本",
+      "prompt_template": "vs-novel-adapter",
+      "tools": null,
+      "disallowed_tools": null,
+      "max_turns": 40,
+      "system_prompt_template": "",
+      "copy_main_workspace": false,
+      "available_for_sub_session": true,
+      "visible_skill_group_ids": [],
+      "visible_rule_group_ids": [],
+      "model_params": {
+        "thinking_enabled": true,
+        "reasoning_effort": "medium",
+        "temperature": 0.7,
+        "top_p": 1,
+        "presence_penalty": 0,
+        "thinking_budget": null,
+        "response_format": {
+          "type": "json_object"
+        }
+      }
+    },
+    "vs-parrot-art-director": {
+      "description": "《老教授和鹦鹉》角色与美术设定",
+      "prompt_template": "vs-parrot-art-director",
+      "tools": null,
+      "disallowed_tools": null,
+      "max_turns": 30,
+      "system_prompt_template": "",
+      "copy_main_workspace": false,
+      "available_for_sub_session": true,
+      "visible_skill_group_ids": [],
+      "visible_rule_group_ids": [],
+      "model_params": {
+        "thinking_enabled": true,
+        "reasoning_effort": "medium",
+        "temperature": 0.8,
+        "top_p": 1,
+        "presence_penalty": 0,
+        "thinking_budget": null,
+        "response_format": {
+          "type": "json_object"
+        }
+      }
+    },
+    "vs-parrot-researcher": {
+      "description": "知识节目研究员：整理一期节目的事实底稿并标注可信度",
+      "prompt_template": "vs-parrot-researcher",
+      "tools": null,
+      "disallowed_tools": null,
+      "max_turns": 30,
+      "system_prompt_template": "",
+      "copy_main_workspace": false,
+      "available_for_sub_session": true,
+      "visible_skill_group_ids": [],
+      "visible_rule_group_ids": [],
+      "model_params": {
+        "thinking_enabled": true,
+        "reasoning_effort": "medium",
+        "temperature": 0.3,
+        "top_p": 1,
+        "presence_penalty": 0,
+        "thinking_budget": null,
+        "response_format": {
+          "type": "json_object"
+        }
+      }
+    },
+    "vs-parrot-writer": {
+      "description": "《老教授和鹦鹉》编剧：把事实底稿写成两人对话",
+      "prompt_template": "vs-parrot-writer",
+      "tools": null,
+      "disallowed_tools": null,
+      "max_turns": 40,
+      "system_prompt_template": "",
+      "copy_main_workspace": false,
+      "available_for_sub_session": true,
+      "visible_skill_group_ids": [],
+      "visible_rule_group_ids": [],
+      "model_params": {
+        "thinking_enabled": true,
+        "reasoning_effort": "medium",
+        "temperature": 0.85,
+        "top_p": 1,
+        "presence_penalty": 0,
+        "thinking_budget": null,
+        "response_format": {
+          "type": "json_object"
+        }
+      }
+    },
+    "vs-parrot-factchecker": {
+      "description": "知识节目事实核查：对照底稿修正对白并输出终稿",
+      "prompt_template": "vs-parrot-factchecker",
+      "tools": null,
+      "disallowed_tools": null,
+      "max_turns": 40,
+      "system_prompt_template": "",
+      "copy_main_workspace": false,
+      "available_for_sub_session": true,
+      "visible_skill_group_ids": [],
+      "visible_rule_group_ids": [],
+      "model_params": {
+        "thinking_enabled": true,
+        "reasoning_effort": "medium",
+        "temperature": 0.2,
+        "top_p": 1,
+        "presence_penalty": 0,
+        "thinking_budget": null,
+        "response_format": {
+          "type": "json_object"
+        }
+      }
+    },
+    "vs-producer-novel": {
+      "description": "总制片人·小说视频立项",
+      "prompt_template": "vs-producer-novel",
+      "tools": null,
+      "disallowed_tools": null,
+      "max_turns": 30,
+      "system_prompt_template": "",
+      "copy_main_workspace": false,
+      "available_for_sub_session": true,
+      "visible_skill_group_ids": [],
+      "visible_rule_group_ids": [],
+      "model_params": {
+        "thinking_enabled": true,
+        "reasoning_effort": "medium",
+        "temperature": 0.5,
+        "top_p": 1,
+        "presence_penalty": 0,
+        "thinking_budget": null,
+        "response_format": {
+          "type": "json_object"
+        }
+      }
+    },
+    "vs-producer-series": {
+      "description": "总制片人·知识节目策划",
+      "prompt_template": "vs-producer-series",
+      "tools": null,
+      "disallowed_tools": null,
+      "max_turns": 30,
+      "system_prompt_template": "",
+      "copy_main_workspace": false,
+      "available_for_sub_session": true,
+      "visible_skill_group_ids": [],
+      "visible_rule_group_ids": [],
+      "model_params": {
+        "thinking_enabled": true,
+        "reasoning_effort": "medium",
+        "temperature": 0.7,
+        "top_p": 1,
+        "presence_penalty": 0,
+        "thinking_budget": null,
+        "response_format": {
+          "type": "json_object"
+        }
+      }
+    },
+    "vs-producer-review": {
+      "description": "总制片人·成片验收",
+      "prompt_template": "vs-producer-review",
+      "tools": null,
+      "disallowed_tools": null,
+      "max_turns": 30,
+      "system_prompt_template": "",
+      "copy_main_workspace": false,
+      "available_for_sub_session": true,
+      "visible_skill_group_ids": [],
+      "visible_rule_group_ids": [],
+      "model_params": {
+        "thinking_enabled": true,
+        "reasoning_effort": "medium",
+        "temperature": 0.2,
+        "top_p": 1,
+        "presence_penalty": 0,
+        "thinking_budget": null,
+        "response_format": {
+          "type": "json_object"
+        }
+      }
+    },
+    "vs-ops-strategist": {
+      "description": "市场运营组·发布策划",
+      "prompt_template": "vs-ops-strategist",
+      "tools": null,
+      "disallowed_tools": null,
+      "max_turns": 30,
+      "system_prompt_template": "",
+      "copy_main_workspace": false,
+      "available_for_sub_session": true,
+      "visible_skill_group_ids": [],
+      "visible_rule_group_ids": [],
+      "model_params": {
+        "thinking_enabled": true,
+        "reasoning_effort": "medium",
+        "temperature": 0.8,
+        "top_p": 1,
+        "presence_penalty": 0,
+        "thinking_budget": null,
+        "response_format": {
+          "type": "json_object"
+        }
+      }
+    },
+    "vs-ops-analyst": {
+      "description": "市场运营组·数据复盘（输出 Markdown）",
+      "prompt_template": "vs-ops-analyst",
+      "tools": null,
+      "disallowed_tools": null,
+      "max_turns": 30,
+      "system_prompt_template": "",
+      "copy_main_workspace": false,
+      "available_for_sub_session": true,
+      "visible_skill_group_ids": [],
+      "visible_rule_group_ids": [],
+      "model_params": {
+        "thinking_enabled": true,
+        "reasoning_effort": "medium",
+        "temperature": 0.3,
+        "top_p": 1,
+        "presence_penalty": 0,
+        "thinking_budget": null
+      }
+    }
+  }
+}

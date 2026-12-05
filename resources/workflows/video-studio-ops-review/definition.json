@@ -1,0 +1,130 @@
+{
+  "workflow_id": "video-studio-ops-review",
+  "name": "运营组·数据复盘",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "agent_analyst",
+      "label": "数据复盘",
+      "node_type": "agent",
+      "agent_type": "vs-ops-analyst",
+      "system_prompt_template": "",
+      "first_message": "请根据下面的数据写复盘报告。\n\n【项目】{{project}}\n【统计周期】{{period}}\n\n【项目计划（若有）】\n{{plan_novel}}\n{{plan_series}}\n\n【各平台数据（用户粘贴）】\n{{metrics}}\n\n输出语言：{{language}}。",
+      "position": {
+        "x": 300,
+        "y": 140
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": true,
+      "enable_complete_node_task": false,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": true,
+      "output_file_path": "ops/review.md",
+      "require_non_empty_output": true,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 1,
+      "auto_retry_interval_seconds": 5
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-start-agent_analyst",
+      "source": "__start__",
+      "target": "agent_analyst"
+    },
+    {
+      "id": "edge-agent_analyst-end",
+      "source": "agent_analyst",
+      "target": "__end__"
+    }
+  ],
+  "variables": [
+    {
+      "key": "project",
+      "name": "项目",
+      "type": "text",
+      "default": "",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "period",
+      "name": "统计周期",
+      "type": "text",
+      "default": "",
+      "required": false,
+      "description": "例如：12 月第 1 周",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "metrics",
+      "name": "各平台数据",
+      "type": "textarea",
+      "default": "",
+      "required": true,
+      "description": "粘贴后台导出的表格或手抄数据：作品、平台、播放、完播率、点赞、评论、转发、涨粉、发布时间",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "language",
+      "name": "输出语言",
+      "type": "text",
+      "default": "中文",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "plan_novel",
+      "name": "小说立项",
+      "type": "file",
+      "default": "plan/brief.json",
+      "required": false,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    },
+    {
+      "key": "plan_series",
+      "name": "节目策划",
+      "type": "file",
+      "default": "plan/series.json",
+      "required": false,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    }
+  ],
+  "gateways": [],
+  "execution_schemes": [],
+  "start_position": {
+    "x": 300,
+    "y": 40
+  },
+  "end_position": {
+    "x": 300,
+    "y": 260
+  }
+}

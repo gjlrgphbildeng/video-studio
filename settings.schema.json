@@ -1,0 +1,174 @@
+{
+  "type": "object",
+  "properties": {
+    "VS_MOCK": {
+      "type": "boolean",
+      "default": false,
+      "description": "离线演示模式：不调用任何外部 API，图片用内置画风、配音用静音占位。用于先跑通流程。"
+    },
+    "MEDIA_PYTHON": {
+      "type": "string",
+      "default": "",
+      "description": "运行生图、渲染、配音脚本的外部 Python（需先 pip install Pillow edge-tts）。桌面版内置运行时不含这些库。留空：Windows 用 py，其他系统用 python3；也可填 python.exe 的完整路径。"
+    },
+    "FFMPEG_BIN": {
+      "type": "string",
+      "default": "ffmpeg",
+      "description": "ffmpeg 可执行文件路径；ffprobe 需位于同目录或 PATH 中。"
+    },
+    "FONT_FILE": {
+      "type": "string",
+      "default": "",
+      "description": "字幕与标题使用的中文字体文件（.ttf/.ttc/.otf）。留空则自动查找系统中文字体。"
+    },
+    "VIDEO_WIDTH": {
+      "type": "integer",
+      "default": 1920,
+      "minimum": 320,
+      "maximum": 3840,
+      "description": "成片宽度。竖屏可设为 1080。"
+    },
+    "VIDEO_HEIGHT": {
+      "type": "integer",
+      "default": 1080,
+      "minimum": 320,
+      "maximum": 3840,
+      "description": "成片高度。竖屏可设为 1920。"
+    },
+    "VIDEO_FPS": {
+      "type": "integer",
+      "default": 25,
+      "minimum": 12,
+      "maximum": 60,
+      "description": "成片帧率。"
+    },
+    "BGM_FILE": {
+      "type": "string",
+      "default": "",
+      "description": "可选背景音乐（合成长视频时循环垫底，自动降低音量）。请使用你有授权的音乐。"
+    },
+    "TTS_PROVIDER": {
+      "type": "string",
+      "enum": [
+        "edge",
+        "openai"
+      ],
+      "default": "edge",
+      "description": "配音服务：edge = 免费的 Edge 在线语音（需联网）；openai = 任意 OpenAI 兼容 /audio/speech 接口。"
+    },
+    "TTS_API_BASE": {
+      "type": "string",
+      "format": "uri",
+      "default": "https://api.openai.com/v1",
+      "description": "TTS_PROVIDER=openai 时的接口地址（到 /v1 为止）。"
+    },
+    "TTS_API_KEY": {
+      "type": "string",
+      "format": "password",
+      "default": "",
+      "description": "TTS_PROVIDER=openai 时的 API Key。"
+    },
+    "TTS_MODEL": {
+      "type": "string",
+      "default": "tts-1",
+      "description": "TTS_PROVIDER=openai 时的模型名。"
+    },
+    "IMAGE_API_BASE": {
+      "type": "string",
+      "format": "uri",
+      "default": "https://api.openai.com/v1",
+      "description": "OpenAI 兼容图片接口地址（到 /v1 为止），调用 POST {base}/images/generations。很多国内平台也提供兼容接口。"
+    },
+    "IMAGE_API_KEY": {
+      "type": "string",
+      "format": "password",
+      "default": "",
+      "description": "图片接口 API Key。留空且未开启演示模式时，图片节点会报错停止。"
+    },
+    "IMAGE_MODEL": {
+      "type": "string",
+      "default": "gpt-image-1",
+      "description": "图片模型名。"
+    },
+    "IMAGE_SIZE": {
+      "type": "string",
+      "default": "1536x1024",
+      "description": "请求的图片尺寸，需为所选模型支持的值；渲染时会自动裁切缩放到成片尺寸。"
+    },
+    "VIDEO_PROVIDER": {
+      "type": "string",
+      "enum": [
+        "none",
+        "generic-async"
+      ],
+      "default": "none",
+      "description": "关键镜头视频生成：none = 全部用静帧运镜；generic-async = 通过下方模板对接任意'提交任务-轮询结果'式视频接口。"
+    },
+    "VIDEO_SUBMIT_URL": {
+      "type": "string",
+      "default": "",
+      "description": "视频任务提交地址（POST）。"
+    },
+    "VIDEO_STATUS_URL": {
+      "type": "string",
+      "default": "",
+      "description": "视频任务查询地址（GET），用 {task_id} 占位，例如 https://example.com/v1/videos/{task_id}。"
+    },
+    "VIDEO_API_KEY": {
+      "type": "string",
+      "format": "password",
+      "default": "",
+      "description": "视频接口 API Key，以 Authorization: Bearer 发送。"
+    },
+    "VIDEO_REQUEST_TEMPLATE": {
+      "type": "string",
+      "format": "multiline",
+      "default": "{\"model\": \"{{model}}\", \"prompt\": \"{{prompt}}\", \"image\": \"{{image_data_url}}\", \"duration\": {{duration}}}",
+      "description": "提交请求体 JSON 模板。可用占位符：{{model}} {{prompt}} {{image_data_url}} {{image_b64}} {{duration}} {{width}} {{height}}。请按所用平台的文档调整字段名。"
+    },
+    "VIDEO_MODEL": {
+      "type": "string",
+      "default": "",
+      "description": "视频模型名，填入模板的 {{model}}。"
+    },
+    "VIDEO_ID_PATH": {
+      "type": "string",
+      "default": "id",
+      "description": "提交响应中任务 ID 的字段路径，例如 data.task_id。"
+    },
+    "VIDEO_STATUS_PATH": {
+      "type": "string",
+      "default": "status",
+      "description": "查询响应中任务状态的字段路径。"
+    },
+    "VIDEO_DONE_VALUES": {
+      "type": "string",
+      "default": "succeeded,success,completed,succeed,SUCCEEDED,SUCCESS",
+      "description": "表示成功的状态值，逗号分隔。"
+    },
+    "VIDEO_FAIL_VALUES": {
+      "type": "string",
+      "default": "failed,error,cancelled,FAILED,ERROR",
+      "description": "表示失败的状态值，逗号分隔。"
+    },
+    "VIDEO_RESULT_PATH": {
+      "type": "string",
+      "default": "video_url",
+      "description": "查询响应中成片下载地址的字段路径，例如 data.videos.0.url。"
+    },
+    "VIDEO_POLL_SECONDS": {
+      "type": "integer",
+      "default": 10,
+      "minimum": 2,
+      "maximum": 120,
+      "description": "轮询间隔秒数。"
+    },
+    "VIDEO_MAX_WAIT_SECONDS": {
+      "type": "integer",
+      "default": 900,
+      "minimum": 60,
+      "maximum": 7200,
+      "description": "单个镜头最长等待秒数，超时后该镜头回退为静帧运镜。"
+    }
+  }
+}

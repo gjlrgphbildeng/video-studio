@@ -1,0 +1,128 @@
+{
+  "workflow_id": "video-studio-expression-library",
+  "name": "工具·语气词微表情仓库",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "script_export",
+      "label": "合并并导出仓库",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 140
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "voice_cues",
+        "script_argv": [
+          "--library-override",
+          "{{custom_path}}",
+          "--export-library",
+          "assets/expressions/library.json"
+        ],
+        "timeout": "60"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    },
+    {
+      "id": "script_sheet",
+      "label": "生成仓库预览图",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 260
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "image_gen",
+        "script_argv": [
+          "--mode",
+          "expression-sheet",
+          "--library",
+          "assets/expressions/library.json",
+          "--out-dir",
+          "assets/expressions"
+        ],
+        "timeout": "300"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-start-script_export",
+      "source": "__start__",
+      "target": "script_export"
+    },
+    {
+      "id": "edge-script_export-script_sheet",
+      "source": "script_export",
+      "target": "script_sheet"
+    },
+    {
+      "id": "edge-script_sheet-end",
+      "source": "script_sheet",
+      "target": "__end__"
+    }
+  ],
+  "variables": [
+    {
+      "key": "custom_path",
+      "name": "自定义条目文件",
+      "type": "text",
+      "default": "assets/expressions/custom.json",
+      "required": true,
+      "description": "可不存在；存在时其中的微表情、语气词、情绪映射和角色偏好会覆盖或追加到内置仓库",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    }
+  ],
+  "gateways": [],
+  "execution_schemes": [],
+  "start_position": {
+    "x": 300,
+    "y": 40
+  },
+  "end_position": {
+    "x": 300,
+    "y": 380
+  }
+}

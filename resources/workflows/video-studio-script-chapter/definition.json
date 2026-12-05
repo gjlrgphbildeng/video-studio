@@ -1,0 +1,235 @@
+{
+  "workflow_id": "video-studio-script-chapter",
+  "name": "剧本组·单章改编分镜",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "agent_adapt",
+      "label": "改编分镜",
+      "node_type": "agent",
+      "agent_type": "vs-novel-adapter",
+      "system_prompt_template": "",
+      "first_message": "请把下面这一章改编成分镜脚本。\n\n【章节编号】{{chapter_id}}\n【保留比例】{{compression}}\n【本章最多标记动态镜头数】{{max_motion}}\n\n【总制片人的要求】\n{{notes_script}}\n\n【视觉圣经】\n{{visual_bible}}\n\n【本章原文】\n{{chapter_text}}\n\n\n输出语言：{{language}}（JSON 键名保持英文）。",
+      "position": {
+        "x": 300,
+        "y": 140
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": true,
+      "enable_complete_node_task": false,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": true,
+      "output_file_path": "video/{{chapter_id}}/script.json",
+      "require_non_empty_output": true,
+      "json_output_field": "shots.0.image_prompt",
+      "json_output_field_min_chars": 8,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 2,
+      "auto_retry_interval_seconds": 5
+    },
+    {
+      "id": "script_check",
+      "label": "校验分镜",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 260
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "check_script",
+        "script_argv": [
+          "--kind",
+          "novel",
+          "--input",
+          "video/{{chapter_id}}/script.json",
+          "--id",
+          "{{chapter_id}}"
+        ],
+        "timeout": "30"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    },
+    {
+      "id": "approval_storyboard",
+      "label": "审核分镜脚本",
+      "node_type": "approval",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 380
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-start-agent_adapt",
+      "source": "__start__",
+      "target": "agent_adapt"
+    },
+    {
+      "id": "edge-agent_adapt-script_check",
+      "source": "agent_adapt",
+      "target": "script_check"
+    },
+    {
+      "id": "edge-script_check-approval_storyboard",
+      "source": "script_check",
+      "target": "approval_storyboard"
+    },
+    {
+      "id": "edge-approval_storyboard-end",
+      "source": "approval_storyboard",
+      "target": "__end__"
+    }
+  ],
+  "variables": [
+    {
+      "key": "chapter_id",
+      "name": "章节编号",
+      "type": "text",
+      "default": "0001",
+      "required": true,
+      "description": "四位数，与 source/chapters/ 下文件名一致",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "compression",
+      "name": "保留比例",
+      "type": "select",
+      "default": "标准",
+      "required": true,
+      "description": "",
+      "options": [
+        "精简",
+        "标准",
+        "完整"
+      ],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "max_motion",
+      "name": "本章最多动态镜头",
+      "type": "text",
+      "default": "0",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "language",
+      "name": "输出语言",
+      "type": "text",
+      "default": "中文",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "visual_bible",
+      "name": "视觉圣经",
+      "type": "file",
+      "default": "meta/visual_bible.json",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    },
+    {
+      "key": "chapter_text",
+      "name": "本章原文",
+      "type": "file",
+      "default": "source/chapters/{{chapter_id}}.md",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    },
+    {
+      "key": "notes_script",
+      "name": "制片给剧本组的要求",
+      "type": "file",
+      "default": "plan/notes_script.md",
+      "required": false,
+      "description": "由总制片人立项时写入；单独运行时可不存在",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    }
+  ],
+  "gateways": [],
+  "execution_schemes": [
+    {
+      "id": "scheme-auto",
+      "name": "制片调用（无审核）",
+      "selected_node_ids": [
+        "agent_adapt",
+        "script_check"
+      ],
+      "created_at": "2026-12-03T06:00:00+08:00",
+      "updated_at": "2026-12-03T06:00:00+08:00"
+    }
+  ],
+  "start_position": {
+    "x": 300,
+    "y": 40
+  },
+  "end_position": {
+    "x": 300,
+    "y": 500
+  }
+}

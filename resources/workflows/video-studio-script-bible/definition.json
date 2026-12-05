@@ -1,0 +1,313 @@
+{
+  "workflow_id": "video-studio-script-bible",
+  "name": "剧本组·视觉圣经",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "script_split",
+      "label": "导入并切分小说",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 120
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "split_chapters",
+        "script_argv": [
+          "--input",
+          "{{source_path}}",
+          "--out-dir",
+          "source/chapters",
+          "--digest",
+          "cache/bible_source.md",
+          "--digest-chars",
+          "30000"
+        ],
+        "timeout": "120"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    },
+    {
+      "id": "agent_visual",
+      "label": "视觉总监",
+      "node_type": "agent",
+      "agent_type": "vs-visual-director",
+      "system_prompt_template": "",
+      "first_message": "请为这部小说制定视觉圣经。\n\n【画风偏好】\n{{style_hint}}\n\n【总制片人的要求】\n{{notes_script}}\n\n【小说资料（设定文档 + 开篇章节节选）】\n{{bible_source}}\n\n\n输出语言：{{language}}（JSON 键名保持英文）。",
+      "position": {
+        "x": 300,
+        "y": 240
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": true,
+      "enable_complete_node_task": false,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": true,
+      "output_file_path": "meta/visual_bible.json",
+      "require_non_empty_output": true,
+      "json_output_field": "style",
+      "json_output_field_min_chars": 8,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 2,
+      "auto_retry_interval_seconds": 5
+    },
+    {
+      "id": "script_check_bible",
+      "label": "校验视觉圣经",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 360
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "check_script",
+        "script_argv": [
+          "--kind",
+          "bible",
+          "--input",
+          "meta/visual_bible.json"
+        ],
+        "timeout": "30"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    },
+    {
+      "id": "script_portraits",
+      "label": "生成角色定妆图",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 480
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "image_gen",
+        "script_argv": [
+          "--mode",
+          "portraits",
+          "--bible",
+          "meta/visual_bible.json",
+          "--out-dir",
+          "meta/portraits"
+        ],
+        "timeout": "1800"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 1,
+      "auto_retry_interval_seconds": 10
+    },
+    {
+      "id": "approval_bible",
+      "label": "审核画风与定妆图",
+      "node_type": "approval",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 600
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-start-script_split",
+      "source": "__start__",
+      "target": "script_split"
+    },
+    {
+      "id": "edge-script_split-agent_visual",
+      "source": "script_split",
+      "target": "agent_visual"
+    },
+    {
+      "id": "edge-agent_visual-script_check_bible",
+      "source": "agent_visual",
+      "target": "script_check_bible"
+    },
+    {
+      "id": "edge-script_check_bible-script_portraits",
+      "source": "script_check_bible",
+      "target": "script_portraits"
+    },
+    {
+      "id": "edge-script_portraits-approval_bible",
+      "source": "script_portraits",
+      "target": "approval_bible"
+    },
+    {
+      "id": "edge-approval_bible-end",
+      "source": "approval_bible",
+      "target": "__end__"
+    }
+  ],
+  "variables": [
+    {
+      "key": "source_path",
+      "name": "小说文件（工作区内路径）",
+      "type": "text",
+      "default": "source/novel.txt",
+      "required": true,
+      "description": "txt/md，自动按「第X章」切分；在 bishu-novel 工作区运行时自动读取 story/*/chapter.md",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "style_hint",
+      "name": "画风偏好",
+      "type": "textarea",
+      "default": "电影感厚涂插画，光影细腻，色调统一",
+      "required": false,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "language",
+      "name": "输出语言",
+      "type": "text",
+      "default": "中文",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "bible_source",
+      "name": "小说资料节选",
+      "type": "file",
+      "default": "cache/bible_source.md",
+      "required": false,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    },
+    {
+      "key": "notes_script",
+      "name": "制片给剧本组的要求",
+      "type": "file",
+      "default": "plan/notes_script.md",
+      "required": false,
+      "description": "由总制片人立项时写入；单独运行时可不存在",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    }
+  ],
+  "gateways": [],
+  "execution_schemes": [
+    {
+      "id": "scheme-auto",
+      "name": "制片调用（无审核）",
+      "selected_node_ids": [
+        "script_split",
+        "agent_visual",
+        "script_check_bible",
+        "script_portraits"
+      ],
+      "created_at": "2026-12-03T06:00:00+08:00",
+      "updated_at": "2026-12-03T06:00:00+08:00"
+    },
+    {
+      "id": "scheme-bible-text",
+      "name": "只出设定（不生图）",
+      "selected_node_ids": [
+        "script_split",
+        "agent_visual",
+        "script_check_bible",
+        "approval_bible"
+      ],
+      "created_at": "2026-12-03T06:00:00+08:00",
+      "updated_at": "2026-12-03T06:00:00+08:00"
+    }
+  ],
+  "start_position": {
+    "x": 300,
+    "y": 40
+  },
+  "end_position": {
+    "x": 300,
+    "y": 720
+  }
+}

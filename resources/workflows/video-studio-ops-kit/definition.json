@@ -1,0 +1,293 @@
+{
+  "workflow_id": "video-studio-ops-kit",
+  "name": "运营组·发布物料",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "script_digest",
+      "label": "整理成片摘要",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 120
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "ops_digest",
+        "script_argv": [
+          "--kind",
+          "{{kind}}",
+          "--id",
+          "{{episode_id}}",
+          "--video",
+          "{{video_path}}",
+          "--out-dir",
+          "{{ops_dir}}"
+        ],
+        "timeout": "120"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    },
+    {
+      "id": "agent_strategist",
+      "label": "发布策划",
+      "node_type": "agent",
+      "agent_type": "vs-ops-strategist",
+      "system_prompt_template": "",
+      "first_message": "请为这部成片制定发布方案。\n\n【目标平台】{{platforms}}\n\n【总制片人给运营组的要求】\n{{notes_ops}}\n\n【成片摘要】\n{{digest_file}}\n\n\n输出语言：{{language}}（JSON 键名保持英文）。",
+      "position": {
+        "x": 300,
+        "y": 240
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": true,
+      "enable_complete_node_task": false,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": true,
+      "output_file_path": "{{ops_dir}}/kit.json",
+      "require_non_empty_output": true,
+      "json_output_field": "platforms.0.titles.0",
+      "json_output_field_min_chars": 2,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 2,
+      "auto_retry_interval_seconds": 5
+    },
+    {
+      "id": "script_package",
+      "label": "切条、封面与发布文案",
+      "node_type": "script",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 360
+      },
+      "var_bindings": {},
+      "node_params": {
+        "script_source": "library",
+        "script_type": "python",
+        "script_group": "vs",
+        "script_name": "ops_package",
+        "script_argv": [
+          "--dir",
+          "{{ops_dir}}",
+          "--out-dir",
+          "{{ops_dir}}"
+        ],
+        "timeout": "1800"
+      },
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 1,
+      "auto_retry_interval_seconds": 10
+    },
+    {
+      "id": "approval_ops",
+      "label": "审核发布物料",
+      "node_type": "approval",
+      "agent_type": "default",
+      "system_prompt_template": "",
+      "first_message": "",
+      "position": {
+        "x": 300,
+        "y": 480
+      },
+      "var_bindings": {},
+      "node_params": {},
+      "auto_flow": false,
+      "enable_complete_node_task": true,
+      "output_variable": "",
+      "enable_reject_upstream": false,
+      "save_output_to_file": false,
+      "output_file_path": "",
+      "require_non_empty_output": false,
+      "json_output_field": "",
+      "json_output_field_min_chars": 0,
+      "sub_workflow_params": {},
+      "fail_auto_skip": false,
+      "auto_retry_count": 0,
+      "auto_retry_interval_seconds": 0
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-start-script_digest",
+      "source": "__start__",
+      "target": "script_digest"
+    },
+    {
+      "id": "edge-script_digest-agent_strategist",
+      "source": "script_digest",
+      "target": "agent_strategist"
+    },
+    {
+      "id": "edge-agent_strategist-script_package",
+      "source": "agent_strategist",
+      "target": "script_package"
+    },
+    {
+      "id": "edge-script_package-approval_ops",
+      "source": "script_package",
+      "target": "approval_ops"
+    },
+    {
+      "id": "edge-approval_ops-end",
+      "source": "approval_ops",
+      "target": "__end__"
+    }
+  ],
+  "variables": [
+    {
+      "key": "kind",
+      "name": "成片类型",
+      "type": "select",
+      "default": "novel",
+      "required": true,
+      "description": "",
+      "options": [
+        "novel",
+        "episode"
+      ],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "episode_id",
+      "name": "期号（节目）",
+      "type": "text",
+      "default": "",
+      "required": false,
+      "description": "kind=episode 时填写",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "video_path",
+      "name": "成片路径",
+      "type": "text",
+      "default": "",
+      "required": false,
+      "description": "留空：小说取 output/novel_long.mp4，节目取 episodes/{期号}/episode.mp4",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "ops_dir",
+      "name": "物料目录",
+      "type": "text",
+      "default": "output/publish",
+      "required": true,
+      "description": "小说用 output/publish；节目用 episodes/{期号}/publish",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "platforms",
+      "name": "目标平台",
+      "type": "text",
+      "default": "抖音、B站、小红书、视频号",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "language",
+      "name": "输出语言",
+      "type": "text",
+      "default": "中文",
+      "required": true,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": false
+    },
+    {
+      "key": "digest_file",
+      "name": "成片摘要",
+      "type": "file",
+      "default": "{{ops_dir}}/digest.md",
+      "required": false,
+      "description": "",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    },
+    {
+      "key": "notes_ops",
+      "name": "制片给运营组的要求",
+      "type": "file",
+      "default": "plan/notes_ops.md",
+      "required": false,
+      "description": "由总制片人立项时写入；单独运行时可不存在",
+      "options": [],
+      "source_type": "input",
+      "source_node_id": "",
+      "hidden": true
+    }
+  ],
+  "gateways": [],
+  "execution_schemes": [
+    {
+      "id": "scheme-auto",
+      "name": "制片调用（无审核）",
+      "selected_node_ids": [
+        "script_digest",
+        "agent_strategist",
+        "script_package"
+      ],
+      "created_at": "2026-12-03T06:00:00+08:00",
+      "updated_at": "2026-12-03T06:00:00+08:00"
+    }
+  ],
+  "start_position": {
+    "x": 300,
+    "y": 40
+  },
+  "end_position": {
+    "x": 300,
+    "y": 600
+  }
+}
