@@ -221,3 +221,32 @@ def test_inline_scripts_match_library_and_cover_children():
             assert (sdir / f"{name}.py").read_bytes() == (lib / name / f"{name}.py").read_bytes(), (wid, name)
         if "voice_cues" in have:
             assert (sdir / "expression_library.json").read_bytes() == (lib / "voice_cues" / "expression_library.json").read_bytes()
+
+
+def test_subprocess_nodes_pass_every_child_variable():
+    """Core only seeds a child's parameter pool from sub_workflow_params."""
+    defs = {p.parent.name: json.loads(p.read_text(encoding="utf-8")) for p in WORKFLOWS}
+    for wid, d in defs.items():
+        for n in d["nodes"]:
+            if n["node_type"] != "subprocess":
+                continue
+            child_keys = {v["key"] for v in defs[n["sub_workflow_id"]]["variables"]}
+            assert child_keys <= set(n["sub_workflow_params"]), (wid, n["id"], child_keys - set(n["sub_workflow_params"]))
+
+
+def test_bible_check_rejects_invented_cast(tmp_path):
+    import subprocess, sys
+    script = SCRIPTS / "vs" / "check_script" / "check_script.py"
+    bible = {"style": "写实", "characters": [{"name": "陈茂林", "appearance": "中年男子"},
+                                             {"name": "周维德", "aliases": ["老周"], "appearance": "六十岁"}]}
+    (tmp_path / "b.json").write_text(json.dumps(bible, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "src.md").write_text("老周把抄本翻开。周维德，退休历史老师。", encoding="utf-8")
+    run = lambda *a: subprocess.run([sys.executable, "-I", str(script), "--kind", "bible", "--input", "b.json", *a],
+                                    cwd=tmp_path, capture_output=True, text=True)
+    bad = run("--source", "src.md")
+    assert bad.returncode == 1 and "陈茂林" in bad.stdout
+    (tmp_path / "empty.md").write_text("", encoding="utf-8")
+    assert run("--source", "empty.md").returncode == 1
+    bible["characters"] = bible["characters"][1:]
+    (tmp_path / "b.json").write_text(json.dumps(bible, ensure_ascii=False), encoding="utf-8")
+    assert run("--source", "src.md").returncode == 0

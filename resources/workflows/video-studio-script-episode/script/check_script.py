@@ -274,6 +274,18 @@ def normalise_parrot(data: dict, max_chars: int, episode_id: str, cast: dict | N
 
 
 # ---------------------------------------------------------------- main
+def check_cast_against_source(bible: dict, source: Path) -> None:
+    """Reject a cast the visual director invented: every character (by name or an
+    alias) must occur in the novel material it was given."""
+    text = source.read_text(encoding="utf-8") if source.is_file() else ""
+    if not text.strip():
+        raise ScriptError(f"小说资料为空（{source}）：视觉总监没有拿到原著，拒绝凭空设定角色")
+    missing = [c["name"] for c in bible["characters"]
+               if not any(n and n in text for n in [c["name"], *c.get("aliases", [])])]
+    if missing:
+        raise ScriptError("以下角色在原著资料中找不到，可能是凭空编造：" + "、".join(missing))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--kind", required=True, choices=["bible", "novel", "cast", "parrot"])
@@ -282,6 +294,7 @@ def main() -> int:
     ap.add_argument("--max-chars", type=int, default=32)
     ap.add_argument("--id", default="", help="chapter_id / episode_id fallback")
     ap.add_argument("--cast", default="", help="cast.json, used by --kind parrot to map names")
+    ap.add_argument("--source", default="", help="--kind bible: source excerpt every character must appear in")
     args = ap.parse_args()
 
     src = Path(args.input)
@@ -293,6 +306,8 @@ def main() -> int:
         data = lenient_json(src.read_text(encoding="utf-8"))
         if args.kind == "bible":
             out, summary = normalise_bible(data)
+            if args.source:
+                check_cast_against_source(out, Path(args.source))
         elif args.kind == "novel":
             out, summary = normalise_novel(data, args.max_chars, args.id)
         elif args.kind == "cast":

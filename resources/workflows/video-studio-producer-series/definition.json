@@ -121,6 +121,26 @@
         "language": {
           "value": "{{language}}",
           "use_default": false
+        },
+        "show_style": {
+          "value": "",
+          "use_default": true
+        },
+        "professor_brief": {
+          "value": "",
+          "use_default": true
+        },
+        "parrot_brief": {
+          "value": "",
+          "use_default": true
+        },
+        "use_builtin_art": {
+          "value": "",
+          "use_default": true
+        },
+        "notes_production": {
+          "value": "",
+          "use_default": true
         }
       },
       "fail_auto_skip": false,
@@ -228,6 +248,42 @@
         "language": {
           "value": "{{language}}",
           "use_default": false
+        },
+        "topic": {
+          "value": "",
+          "use_default": true
+        },
+        "target_minutes": {
+          "value": "",
+          "use_default": true
+        },
+        "angle": {
+          "value": "",
+          "use_default": true
+        },
+        "materials": {
+          "value": "",
+          "use_default": true
+        },
+        "plan_file": {
+          "value": "",
+          "use_default": true
+        },
+        "cast_file": {
+          "value": "",
+          "use_default": true
+        },
+        "facts_file": {
+          "value": "",
+          "use_default": true
+        },
+        "draft_file": {
+          "value": "",
+          "use_default": true
+        },
+        "notes_script": {
+          "value": "",
+          "use_default": true
         }
       },
       "fail_auto_skip": false,
@@ -339,6 +395,18 @@
         "language": {
           "value": "{{language}}",
           "use_default": false
+        },
+        "video_path": {
+          "value": "",
+          "use_default": true
+        },
+        "digest_file": {
+          "value": "",
+          "use_default": true
+        },
+        "notes_ops": {
+          "value": "",
+          "use_default": true
         }
       },
       "fail_auto_skip": false,

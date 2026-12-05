@@ -171,6 +171,14 @@
         "language": {
           "value": "{{language}}",
           "use_default": false
+        },
+        "bible_source": {
+          "value": "",
+          "use_default": true
+        },
+        "notes_script": {
+          "value": "",
+          "use_default": true
         }
       },
       "fail_auto_skip": false,
@@ -286,6 +294,18 @@
         "language": {
           "value": "{{language}}",
           "use_default": false
+        },
+        "visual_bible": {
+          "value": "",
+          "use_default": true
+        },
+        "chapter_text": {
+          "value": "",
+          "use_default": true
+        },
+        "notes_script": {
+          "value": "",
+          "use_default": true
         }
       },
       "fail_auto_skip": false,
@@ -397,6 +417,10 @@
         "output_path": {
           "value": "{{output_path}}",
           "use_default": false
+        },
+        "chapter_ids": {
+          "value": "",
+          "use_default": true
         }
       },
       "fail_auto_skip": false,
@@ -447,6 +471,18 @@
         "language": {
           "value": "{{language}}",
           "use_default": false
+        },
+        "episode_id": {
+          "value": "",
+          "use_default": true
+        },
+        "digest_file": {
+          "value": "",
+          "use_default": true
+        },
+        "notes_ops": {
+          "value": "",
+          "use_default": true
         }
       },
       "fail_auto_skip": false,

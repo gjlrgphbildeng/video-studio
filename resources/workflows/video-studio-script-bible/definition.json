@@ -92,7 +92,9 @@
           "--kind",
           "bible",
           "--input",
-          "meta/visual_bible.json"
+          "meta/visual_bible.json",
+          "--source",
+          "cache/bible_source.md"
         ],
         "timeout": "30"
       },
