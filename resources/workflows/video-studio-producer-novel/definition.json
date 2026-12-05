@@ -16,9 +16,8 @@
       },
       "var_bindings": {},
       "node_params": {
-        "script_source": "library",
+        "script_source": "inline",
         "script_type": "python",
-        "script_group": "vs",
         "script_name": "split_chapters",
         "script_argv": [
           "--input",
@@ -86,9 +85,8 @@
       },
       "var_bindings": {},
       "node_params": {
-        "script_source": "library",
+        "script_source": "inline",
         "script_type": "python",
-        "script_group": "vs",
         "script_name": "brief_apply",
         "script_argv": [
           "--kind",
@@ -221,9 +219,8 @@
       },
       "var_bindings": {},
       "node_params": {
-        "script_source": "library",
+        "script_source": "inline",
         "script_type": "python",
-        "script_group": "vs",
         "script_name": "split_chapters",
         "script_argv": [
           "--input",
@@ -471,9 +468,8 @@
       },
       "var_bindings": {},
       "node_params": {
-        "script_source": "library",
+        "script_source": "inline",
         "script_type": "python",
-        "script_group": "vs",
         "script_name": "production_report",
         "script_argv": [
           "collect",
@@ -540,9 +536,8 @@
       },
       "var_bindings": {},
       "node_params": {
-        "script_source": "library",
+        "script_source": "inline",
         "script_type": "python",
-        "script_group": "vs",
         "script_name": "production_report",
         "script_argv": [
           "render",

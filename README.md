@@ -135,6 +135,8 @@ python /path/to/determinflow/src/core/defaults/skills/workflow-guide/scripts/val
 
 ## 已知限制
 
+- DeterminFlow 1.1.x 只为顶层任务冻结 Script Library 的运行身份，子流程里的脚本库节点会报「运行身份守卫无效」。因此 0.1.2 起所有脚本节点改为工作流本地脚本（`resources/workflows/*/script/`，总制片人工作流同时携带各部门子流程用到的脚本），`resources/script-library/vs/` 仍是唯一源码，修改后用测试校验各副本一致。
+- 桌面版内置运行时不含 Pillow、edge-tts：生图、渲染、配音脚本会自动转交外部 Python（设置 `MEDIA_PYTHON`，默认 `py`），请先 `py -m pip install Pillow edge-tts`。
 - 安装时不要在高级选项里修改插件资源前缀（制片工作流按 `video-studio-` 前缀调用部门工作流）。
 - 未在真实 DeterminFlow 实例中安装运行过；结构按 Core 文档与 `bishu-novel` 对齐，并有自带的结构测试。首次安装请用 `VS_MOCK` 验证。
 - 真实的图片/配音/视频接口未在开发环境联调（开发环境无外网），接口调用按 OpenAI 兼容规范与 edge-tts 公开用法编写。

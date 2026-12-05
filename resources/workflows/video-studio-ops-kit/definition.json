@@ -16,9 +16,8 @@
       },
       "var_bindings": {},
       "node_params": {
-        "script_source": "library",
+        "script_source": "inline",
         "script_type": "python",
-        "script_group": "vs",
         "script_name": "ops_digest",
         "script_argv": [
           "--kind",
@@ -86,9 +85,8 @@
       },
       "var_bindings": {},
       "node_params": {
-        "script_source": "library",
+        "script_source": "inline",
         "script_type": "python",
-        "script_group": "vs",
         "script_name": "ops_package",
         "script_argv": [
           "--dir",

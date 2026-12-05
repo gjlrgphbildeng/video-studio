@@ -1,0 +1,231 @@
+{
+  "version": "1.0",
+  "description": "语气词与微表情仓库。工作区 assets/expressions/custom.json 中同名条目会覆盖这里，新条目会追加。",
+  "channels": {
+    "mouth": {"0": "闭合", "1": "半开", "2": "全开", "3": "笑", "4": "撇嘴", "5": "圆口(哦)"},
+    "eyes": {"0": "睁开", "1": "闭合", "2": "瞪大", "3": "笑眼", "4": "半垂"},
+    "brow": {"0": "常态", "1": "上扬", "2": "皱起"},
+    "head": {"0": "静止", "1": "点头", "2": "左歪", "3": "右歪", "4": "左摇", "5": "右摇", "6": "后仰", "7": "低垂"}
+  },
+  "micro_expressions": {
+    "surprise": {
+      "label": "惊讶",
+      "duration": 0.7,
+      "keys": [
+        {"t": 0.0, "brow": 1, "eyes": 2, "mouth": 5, "head": 6},
+        {"t": 0.45, "brow": 1, "eyes": 2, "head": 0}
+      ],
+      "prompt": "眼睛睁大，眉毛高挑，嘴唇微张",
+      "listener": "curious"
+    },
+    "realize": {
+      "label": "恍然",
+      "duration": 0.9,
+      "keys": [
+        {"t": 0.0, "brow": 1, "eyes": 2, "mouth": 5},
+        {"t": 0.3, "head": 1},
+        {"t": 0.55, "brow": 0, "eyes": 3, "mouth": 3, "head": 0}
+      ],
+      "prompt": "恍然大悟，眉头舒展，嘴角上扬",
+      "listener": "agree"
+    },
+    "think": {
+      "label": "思考",
+      "duration": 1.0,
+      "keys": [{"t": 0.0, "brow": 2, "eyes": 4, "mouth": 0, "head": 2}],
+      "prompt": "若有所思，微微眯眼，眉头轻皱",
+      "listener": ""
+    },
+    "doubt": {
+      "label": "疑惑",
+      "duration": 0.8,
+      "keys": [{"t": 0.0, "brow": 2, "eyes": 0, "mouth": 4, "head": 3}],
+      "prompt": "疑惑地皱眉，微微歪头",
+      "listener": "think"
+    },
+    "curious": {
+      "label": "好奇",
+      "duration": 0.6,
+      "keys": [{"t": 0.0, "brow": 1, "eyes": 2, "head": 2}],
+      "prompt": "好奇地挑眉歪头，眼睛发亮",
+      "listener": ""
+    },
+    "sigh": {
+      "label": "叹气",
+      "duration": 1.0,
+      "keys": [
+        {"t": 0.0, "brow": 2, "eyes": 4, "mouth": 4, "head": 7},
+        {"t": 0.7, "eyes": 1}
+      ],
+      "prompt": "无奈地垂下眼帘，轻轻叹气",
+      "listener": "warm"
+    },
+    "laugh": {
+      "label": "大笑",
+      "duration": 1.0,
+      "keys": [
+        {"t": 0.0, "eyes": 3, "mouth": 3, "head": 6},
+        {"t": 0.15, "head": 0},
+        {"t": 0.3, "head": 6},
+        {"t": 0.45, "head": 0},
+        {"t": 0.6, "head": 6},
+        {"t": 0.75, "head": 0}
+      ],
+      "prompt": "开怀大笑，眼睛笑成弯月",
+      "listener": "chuckle"
+    },
+    "chuckle": {
+      "label": "轻笑",
+      "duration": 0.7,
+      "keys": [{"t": 0.0, "eyes": 3, "mouth": 3}],
+      "prompt": "嘴角含笑，眼含笑意",
+      "listener": ""
+    },
+    "sly": {
+      "label": "狡黠",
+      "duration": 0.8,
+      "keys": [{"t": 0.0, "eyes": 4, "mouth": 3, "brow": 1, "head": 3}],
+      "prompt": "狡黠地眯眼坏笑",
+      "listener": "doubt"
+    },
+    "disapprove": {
+      "label": "不以为然",
+      "duration": 0.8,
+      "keys": [
+        {"t": 0.0, "brow": 2, "mouth": 4, "head": 4},
+        {"t": 0.2, "head": 5},
+        {"t": 0.4, "head": 4},
+        {"t": 0.6, "head": 0}
+      ],
+      "prompt": "皱眉撇嘴，轻轻摇头",
+      "listener": "sigh"
+    },
+    "dismay": {
+      "label": "懊恼",
+      "duration": 0.8,
+      "keys": [
+        {"t": 0.0, "brow": 2, "eyes": 1, "mouth": 5, "head": 7},
+        {"t": 0.5, "eyes": 4}
+      ],
+      "prompt": "懊恼地闭眼皱眉",
+      "listener": "chuckle"
+    },
+    "impressed": {
+      "label": "赞叹",
+      "duration": 0.9,
+      "keys": [
+        {"t": 0.0, "brow": 1, "eyes": 2, "mouth": 5},
+        {"t": 0.4, "head": 1, "mouth": 3},
+        {"t": 0.65, "head": 0}
+      ],
+      "prompt": "由衷赞叹，眼睛发亮",
+      "listener": "chuckle"
+    },
+    "hesitate": {
+      "label": "犹豫",
+      "duration": 0.8,
+      "keys": [
+        {"t": 0.0, "eyes": 4, "brow": 2, "head": 3},
+        {"t": 0.4, "head": 2}
+      ],
+      "prompt": "犹豫不决，目光游移",
+      "listener": ""
+    },
+    "agree": {
+      "label": "认同",
+      "duration": 0.5,
+      "keys": [
+        {"t": 0.0, "head": 1, "mouth": 3},
+        {"t": 0.3, "head": 0}
+      ],
+      "prompt": "点头认同，面带微笑",
+      "listener": ""
+    },
+    "warm": {
+      "label": "温和",
+      "duration": 0.6,
+      "keys": [{"t": 0.0, "eyes": 3, "mouth": 3}],
+      "prompt": "神情温和，微微一笑",
+      "listener": ""
+    },
+    "emphasize": {
+      "label": "强调",
+      "duration": 0.6,
+      "keys": [
+        {"t": 0.0, "brow": 1, "eyes": 2, "head": 1},
+        {"t": 0.3, "head": 0}
+      ],
+      "prompt": "目光坚定，加重语气",
+      "listener": "agree"
+    },
+    "tease": {
+      "label": "俏皮",
+      "duration": 0.6,
+      "keys": [{"t": 0.0, "eyes": 3, "mouth": 3, "head": 3}],
+      "prompt": "俏皮地眨眼微笑",
+      "listener": "chuckle"
+    }
+  },
+  "interjections": [
+    {"word": "划重点", "pattern": "划重点", "position": "any", "expression": "emphasize", "note": "鹦鹉口头禅"},
+    {"word": "好家伙", "pattern": "好家伙", "position": "any", "expression": "impressed"},
+    {"word": "我的天", "pattern": "我的天|天哪|天呐", "position": "any", "expression": "surprise"},
+    {"word": "哇", "pattern": "哇塞|哇哦|哇+", "position": "any", "expression": "surprise"},
+    {"word": "哎呀", "pattern": "哎呀|哎哟|哎呦|哎呀呀", "position": "any", "expression": "dismay"},
+    {"word": "哈哈", "pattern": "哈哈+", "position": "any", "expression": "laugh"},
+    {"word": "嘿嘿", "pattern": "嘿嘿+", "position": "any", "expression": "sly"},
+    {"word": "嘻嘻", "pattern": "嘻嘻+", "position": "any", "expression": "chuckle"},
+    {"word": "呵呵", "pattern": "呵呵+", "position": "any", "expression": "chuckle", "note": "老教授的慈祥笑，不是嘲讽"},
+    {"word": "啧啧", "pattern": "啧啧", "position": "any", "expression": "impressed"},
+    {"word": "啧", "pattern": "啧(?!啧)", "position": "start", "expression": "disapprove"},
+    {"word": "哼", "pattern": "哼|切", "position": "start", "expression": "disapprove"},
+    {"word": "这个嘛", "pattern": "这个嘛|这个这个|呃+|额+", "position": "start", "expression": "hesitate"},
+    {"word": "嗯？", "pattern": "嗯[？?]", "position": "start", "expression": "doubt"},
+    {"word": "嗯……", "pattern": "嗯+[…～~]+", "position": "start", "expression": "think"},
+    {"word": "嗯", "pattern": "嗯+[！!。，,]?", "position": "start", "expression": "agree"},
+    {"word": "啊？", "pattern": "啊[？?]", "position": "start", "expression": "doubt"},
+    {"word": "啊！", "pattern": "啊[！!]", "position": "start", "expression": "surprise"},
+    {"word": "哦？", "pattern": "[哦噢喔][？?]", "position": "start", "expression": "curious"},
+    {"word": "哦～", "pattern": "[哦噢喔]+[～~…！!，,]?", "position": "start", "expression": "realize"},
+    {"word": "诶", "pattern": "诶|欸|咦", "position": "start", "expression": "curious"},
+    {"word": "唉", "pattern": "唉|哎(?![呀哟呦])", "position": "start", "expression": "sigh"},
+    {"word": "对对对", "pattern": "对对对?|没错|正是|对喽", "position": "start", "expression": "agree"},
+    {"word": "注意", "pattern": "注意了?|记住了?|关键是", "position": "any", "expression": "emphasize"},
+    {"word": "吗", "pattern": "吗[？?]", "position": "end", "expression": "curious"},
+    {"word": "吧？", "pattern": "吧[？?]", "position": "end", "expression": "curious"},
+    {"word": "吧", "pattern": "吧[。！!]?$", "position": "end", "expression": "warm"},
+    {"word": "呢", "pattern": "呢[？?]", "position": "end", "expression": "curious"},
+    {"word": "嘛", "pattern": "嘛[。！!～~]?$", "position": "end", "expression": "tease"},
+    {"word": "啦", "pattern": "啦[。！!～~]?$", "position": "end", "expression": "warm"},
+    {"word": "哦（句末）", "pattern": "[哦喔][。！!～~]?$", "position": "end", "expression": "tease"},
+    {"word": "呀", "pattern": "呀[。！!～~]?$", "position": "end", "expression": "warm"},
+    {"word": "喽", "pattern": "[喽咯][。！!～~]?$", "position": "end", "expression": "warm"},
+    {"word": "？！", "pattern": "[？?][！!]|[！!][？?]", "position": "end", "expression": "surprise"},
+    {"word": "！！", "pattern": "[！!]{2,}", "position": "end", "expression": "emphasize"},
+    {"word": "……", "pattern": "…{1,}|\\.{3,}", "position": "end", "expression": "hesitate"}
+  ],
+  "emotions": {
+    "好奇": "curious", "疑惑": "doubt", "惊讶": "surprise", "吃惊": "surprise", "震惊": "surprise",
+    "开心": "chuckle", "高兴": "chuckle", "得意": "sly", "调皮": "tease", "俏皮": "tease",
+    "温和": "warm", "慈祥": "warm", "认真": "emphasize", "严肃": "emphasize", "坚定": "emphasize",
+    "无奈": "sigh", "感慨": "sigh", "伤感": "sigh", "思考": "think", "沉思": "think",
+    "犹豫": "hesitate", "不满": "disapprove", "懊恼": "dismay", "赞叹": "impressed", "恍然": "realize"
+  },
+  "speakers": {
+    "professor": {
+      "prefer": ["嗯", "嗯……", "呵呵", "哦～", "唉", "这个嘛", "对对对", "注意"],
+      "idle": "warm",
+      "style": "语气词克制，一两句用一次；多用「嗯」「呵呵」「哦」表示思考、慈祥和恍然"
+    },
+    "parrot": {
+      "prefer": ["哇", "诶", "嘿嘿", "哈哈", "划重点", "啊？", "好家伙"],
+      "idle": "curious",
+      "style": "语气词多而夸张，开口常带「哇」「诶」，复述要点前喊「划重点」"
+    },
+    "narrator": {
+      "prefer": [],
+      "idle": "",
+      "style": "旁白不用语气词"
+    }
+  }
+}

@@ -16,9 +16,8 @@
       },
       "var_bindings": {},
       "node_params": {
-        "script_source": "library",
+        "script_source": "inline",
         "script_type": "python",
-        "script_group": "vs",
         "script_name": "split_chapters",
         "script_argv": [
           "--input",
@@ -86,9 +85,8 @@
       },
       "var_bindings": {},
       "node_params": {
-        "script_source": "library",
+        "script_source": "inline",
         "script_type": "python",
-        "script_group": "vs",
         "script_name": "check_script",
         "script_argv": [
           "--kind",
@@ -125,9 +123,8 @@
       },
       "var_bindings": {},
       "node_params": {
-        "script_source": "library",
+        "script_source": "inline",
         "script_type": "python",
-        "script_group": "vs",
         "script_name": "image_gen",
         "script_argv": [
           "--mode",

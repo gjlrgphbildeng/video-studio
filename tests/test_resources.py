@@ -104,7 +104,10 @@ def test_workflow_structure(path: Path):
         if n["node_type"] == "script":
             p = n["node_params"]
             assert isinstance(p["script_argv"], list) and "script_args" not in p
-            entry = SCRIPTS / p["script_group"] / p["script_name"] / f"{p['script_name']}.py"
+            # Core 1.1.x only attests Script Library nodes in the top-level Task snapshot;
+            # subprocess children would fail, so every script node is workflow-local.
+            assert p["script_source"] == "inline" and "script_group" not in p
+            entry = path.parent / "script" / f"{p['script_name']}.py"
             assert entry.is_file(), entry
             assert int(p["timeout"]) > 0
     for gid, g in gws.items():
@@ -196,3 +199,25 @@ def test_media_scripts_reexec_with_external_python():
     assert '_media_python_or_reexec(("edge_tts",))' in tts
     schema = json.loads((ROOT / "settings.schema.json").read_text(encoding="utf-8"))
     assert "MEDIA_PYTHON" in schema["properties"]
+
+
+def test_inline_scripts_match_library_and_cover_children():
+    """Child nodes resolve inline scripts against the parent's script/ folder."""
+    lib = SCRIPTS / "vs"
+    defs = {p.parent.name: json.loads(p.read_text(encoding="utf-8")) for p in WORKFLOWS}
+
+    def used(d):
+        return {n["node_params"]["script_name"] for n in d["nodes"] if n["node_type"] == "script"}
+
+    for wid, d in defs.items():
+        need = set(used(d))
+        for n in d["nodes"]:
+            if n["node_type"] == "subprocess":
+                need |= used(defs[n["sub_workflow_id"]])
+        sdir = RES / "workflows" / wid / "script"
+        have = {f.stem for f in sdir.glob("*.py")} if sdir.exists() else set()
+        assert need <= have, (wid, need - have)
+        for name in have:
+            assert (sdir / f"{name}.py").read_bytes() == (lib / name / f"{name}.py").read_bytes(), (wid, name)
+        if "voice_cues" in have:
+            assert (sdir / "expression_library.json").read_bytes() == (lib / "voice_cues" / "expression_library.json").read_bytes()
