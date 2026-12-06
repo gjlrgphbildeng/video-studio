@@ -105,6 +105,16 @@ def as_list(value) -> list:
     return value if isinstance(value, list) else [value]
 
 
+def fix_notes(data: dict) -> list[str]:
+    """Agents report the hard errors they corrected (and plot suggestions) in fix_notes; keep them."""
+    return [str(n).strip() for n in as_list(data.get("fix_notes")) if str(n).strip()][:50]
+
+
+def with_fixes(summary: str, out: dict) -> str:
+    n = len(out.get("fix_notes") or [])
+    return f"{summary}，自动修正/建议 {n} 条（见 fix_notes）" if n else summary
+
+
 # ---------------------------------------------------------------- kinds
 def normalise_bible(data: dict) -> tuple[dict, str]:
     if not isinstance(data, dict):
@@ -143,8 +153,9 @@ def normalise_bible(data: dict) -> tuple[dict, str]:
         "characters": chars,
         "locations": [l for l in as_list(data.get("locations")) if isinstance(l, dict)],
         "voices": voices,
+        "fix_notes": fix_notes(data),
     }
-    return out, f"角色 {len(chars)} 个，场景 {len(out['locations'])} 个"
+    return out, with_fixes(f"角色 {len(chars)} 个，场景 {len(out['locations'])} 个", out)
 
 
 def normalise_novel(data: dict, max_chars: int, chapter_id: str) -> tuple[dict, str]:
@@ -191,9 +202,10 @@ def normalise_novel(data: dict, max_chars: int, chapter_id: str) -> tuple[dict, 
         "chapter_id": str(data.get("chapter_id") or chapter_id),
         "title": str(data.get("title") or "").strip(),
         "shots": shots,
+        "fix_notes": fix_notes(data),
     }
     est = chars / 4.2  # ~4.2 汉字/秒
-    return out, f"{len(shots)} 个镜头 / {n_lines} 句 / {chars} 字，预计 {est / 60:.1f} 分钟"
+    return out, with_fixes(f"{len(shots)} 个镜头 / {n_lines} 句 / {chars} 字，预计 {est / 60:.1f} 分钟", out)
 
 
 def normalise_cast(data: dict) -> tuple[dict, str]:
@@ -223,7 +235,8 @@ def normalise_cast(data: dict) -> tuple[dict, str]:
         "professor": {k: out["professor"][k] for k in ("voice", "rate", "pitch", "openai_voice")},
         "parrot": {k: out["parrot"][k] for k in ("voice", "rate", "pitch", "openai_voice")},
     }
-    return out, f"{out['professor']['name']} & {out['parrot']['name']}"
+    out["fix_notes"] = fix_notes(data)
+    return out, with_fixes(f"{out['professor']['name']} & {out['parrot']['name']}", out)
 
 
 SPEAKER_MAP = {
@@ -269,8 +282,9 @@ def normalise_parrot(data: dict, max_chars: int, episode_id: str, cast: dict | N
         "summary_points": [str(p) for p in as_list(data.get("summary_points"))][:6],
         "sources_note": str(data.get("sources_note") or ""),
         "fact_notes": [str(n) for n in as_list(data.get("fact_notes"))],
+        "fix_notes": fix_notes(data),
     }
-    return out, f"{len(lines)} 句 / {chars} 字，预计 {chars / 4.2 / 60:.1f} 分钟"
+    return out, with_fixes(f"{len(lines)} 句 / {chars} 字，预计 {chars / 4.2 / 60:.1f} 分钟", out)
 
 
 # ---------------------------------------------------------------- main

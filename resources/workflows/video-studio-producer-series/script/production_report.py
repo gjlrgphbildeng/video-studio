@@ -72,6 +72,17 @@ def ops_section(folders: list[Path]) -> list[str]:
     return rows + [""]
 
 
+def fixes_section(sources: list[tuple[str, dict]]) -> list[str]:
+    """List what agents auto-corrected (and their plot suggestions) so the reviewer can audit them."""
+    rows = ["## 自动修正记录（事后报备）", ""]
+    for label, data in sources:
+        for note in (data or {}).get("fix_notes") or []:
+            rows.append(f"- {label}：{note}")
+    if len(rows) == 2:
+        rows.append("- 无")
+    return rows + [""]
+
+
 def collect_novel(plan: dict) -> list[str]:
     rows = [f"# 制片验收材料：《{plan.get('project_title', '')}》", "",
             f"- 计划：第{plan.get('chapter_start')}–{plan.get('chapter_end') or '末'}章，{plan.get('compression')}改编，"
@@ -103,7 +114,10 @@ def collect_novel(plan: dict) -> list[str]:
             samples.append(f"- {d.name}：" + " / ".join(lines))
     rows += ["## 改编样例（前 3 章开头）", ""] + (samples or ["- 无"]) + [""]
     # 运营组（video-studio-ops-kit）在小说线把物料写到 ops_dir=output/publish，与成片同级目录下的 publish/
-    return rows + ops_section([final.parent / "publish"])
+    fixes = [("立项", plan), ("视觉圣经", load(Path("meta/visual_bible.json")) or {})]
+    fixes += [(f"第 {d.name} 章分镜", load(d / "script.json") or {}) for d in chapter_dirs]
+    fixes.append(("运营物料", load(final.parent / "publish" / "publish_kit.json") or {}))
+    return rows + ops_section([final.parent / "publish"]) + fixes_section(fixes)
 
 
 def collect_series(plan: dict) -> list[str]:
@@ -128,7 +142,13 @@ def collect_series(plan: dict) -> list[str]:
         if facts.get("uncertain"):
             notes.append(f"- {ep['episode_id']} 存疑：{'；'.join(map(str, facts['uncertain'][:3]))}")
     rows += ["", f"- 缺成片的期：{'、'.join(missing) or '无'}", "", "## 研究员标注的存疑点", ""] + (notes or ["- 无"]) + [""]
-    return rows + ops_section([Path("episodes") / ep["episode_id"] / "publish" for ep in plan.get("episodes", [])])
+    fixes = [("策划", plan), ("角色设定", load(Path("assets/cast/cast.json")) or {})]
+    for ep in plan.get("episodes", []):
+        d = Path("episodes") / ep["episode_id"]
+        fixes += [(f"{ep['episode_id']} 脚本", load(d / "script.json") or {}),
+                  (f"{ep['episode_id']} 运营物料", load(d / "publish" / "publish_kit.json") or {})]
+    return rows + ops_section([Path("episodes") / ep["episode_id"] / "publish" for ep in plan.get("episodes", [])]) \
+        + fixes_section(fixes)
 
 
 REQUIRED = ("verdict", "scores", "issues", "next_actions")

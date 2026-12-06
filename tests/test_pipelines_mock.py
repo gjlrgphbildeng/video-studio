@@ -273,3 +273,30 @@ def test_brief_apply_passes_release_plan_to_ops(tmp_path: Path):
         "project_title": "测试", "release_plan": "2026-12-18"}, ensure_ascii=False), encoding="utf-8")
     run(tmp_path, "brief_apply", "--kind", "novel", "--input", "plan/brief.json")
     assert "- 2026-12-18" in (tmp_path / "plan/notes_ops.md").read_text(encoding="utf-8")
+
+
+def test_fix_notes_survive_and_reach_the_report(tmp_path: Path):
+    """Agents report auto-corrections in fix_notes; check_script keeps them and the report lists them."""
+    ws = tmp_path
+    (ws / "plan").mkdir()
+    (ws / "plan/brief.json").write_text(json.dumps({"project_title": "测试",
+        "fix_notes": ["platforms：B站 → bilibili（统一取值）"]}, ensure_ascii=False), encoding="utf-8")
+    (ws / "meta").mkdir()
+    (ws / "meta/visual_bible.json").write_text(json.dumps({
+        "style": "写实", "characters": [{"name": "小陆", "appearance": "青年男子，蓝色工装"}],
+        "fix_notes": ["小陆：「陆小峰」→「陆晓峰」（与原著一致）"]}, ensure_ascii=False), encoding="utf-8")
+    out = run(ws, "check_script", "--kind", "bible", "--input", "meta/visual_bible.json")
+    assert "自动修正/建议 1 条" in out
+    bible = json.loads((ws / "meta/visual_bible.json").read_text(encoding="utf-8"))
+    assert bible["fix_notes"] == ["小陆：「陆小峰」→「陆晓峰」（与原著一致）"]
+    (ws / "video/0001").mkdir(parents=True)
+    (ws / "video/0001/script.json").write_text(json.dumps({"shots": [
+        {"image_prompt": "弄堂口", "camera": "static", "lines": [{"speaker": "narrator", "text": "清晨。"}]}],
+        "fix_notes": ["建议：第 3 段可补一句交代动迁背景（未改动）"]}, ensure_ascii=False), encoding="utf-8")
+    run(ws, "check_script", "--kind", "novel", "--input", "video/0001/script.json")
+    assert json.loads((ws / "video/0001/script.json").read_text(encoding="utf-8"))["fix_notes"]
+    run(ws, "production_report", "collect", "--kind", "novel", "--plan", "plan/brief.json",
+        "--out", "cache/producer/report.md")
+    report = (ws / "cache/producer/report.md").read_text(encoding="utf-8")
+    assert "## 自动修正记录（事后报备）" in report
+    assert "- 立项：platforms" in report and "- 视觉圣经：小陆" in report and "- 第 0001 章分镜：建议：" in report

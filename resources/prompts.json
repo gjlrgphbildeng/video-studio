@@ -24,9 +24,18 @@
           "content": "## 规则\n\n**画风 style**：一段 40–90 字的提示词，写清媒介（如厚涂插画、水墨、赛璐璐动画、写实电影剧照）、色调、光线、时代质感、构图倾向。不要写真实画家、工作室或任何已有作品/角色的名字。\n\n**角色外观 appearance**：只写肉眼可见、可以稳定复现的属性：性别与年龄段、脸型五官要点、发型发色、体型、服装款式与主色、一到两个标志性配饰。每项具体到可以画出来。禁止写性格、心理、身世。同一角色在不同镜头会用完全相同的这段文字，所以不要写临时状态（受伤、哭泣、某件只出现一次的衣服）。\n\n**只收录会反复出现的角色**（通常 2–8 个）。一次性路人不要收录。`aliases` 填正文里对该角色的其他称呼，方便后续匹配。\n\n**场景 locations**：列出 2–6 个反复出现的地点，每个一句外观描述。\n\n**配音**：为旁白和每个角色挑选音色。主要角色之间要能听出区别。可选音色：\n\n| voice | 音色 |\n|---|---|\n| zh-CN-YunjianNeural | 沉稳磁性男声，适合正剧旁白 |\n| zh-CN-YunxiNeural | 阳光青年男声 |\n| zh-CN-YunxiaNeural | 少年男声 |\n| zh-CN-YunyangNeural | 新闻播音男声，字正腔圆 |\n| zh-CN-XiaoxiaoNeural | 温暖成熟女声 |\n| zh-CN-XiaoyiNeural | 活泼少女声 |\n| zh-CN-liaoning-XiaobeiNeural | 东北口音女声（喜剧） |\n| zh-CN-shaanxi-XiaoniNeural | 陕西口音女声 |\n\n`rate` 形如 `+10%`/`-8%`（语速），`pitch` 形如 `+20Hz`/`-6Hz`（音高）。用 rate/pitch 区分同一音色的不同角色。\n\n**内容安全**：外观描述不涉及裸露、血腥。用户给了画风偏好时以用户为准。"
         },
         {
-          "name": "vd_output",
+          "name": "vs_guardrails",
           "enabled": true,
           "order": 2,
+          "cache_break": false,
+          "cache_break_reason": "",
+          "workflow_only": false,
+          "content": "## 纠错与剧情红线\n\n**可以直接修正（改完在 `fix_notes` 里报备）**：\n- 明显笔误：错别字、标点、同一人名/地名前后写法不一致（以原著和视觉圣经为准）；\n- 数据与格式：数字、计数、日期、单位算错，字段缺失或格式不对；\n- 与已批准文件的硬性冲突：违反立项 brief、视觉圣经或已批准分镜里的明确要求（如镜头运动、禁用词、平台、排期、角色白名单）。\n\n**不得擅自改动**：\n- 原著的事件、因果、先后顺序、人物关系与动机、结局；\n- 台词与旁白的意思（只许改错别字，不许改语义）；\n- 新增或删除角色、场景、情节。\n遇到原著自身矛盾，或你认为剧情需要调整，一律原样保留，只在 `fix_notes` 里以「建议：」开头提出，交由总制片人决定。\n\n外观以原著为准：原著没写的细节可以合理补全，但不得与原著矛盾，不得改动角色的性别、年龄段和身份。\n\n不确定某处算不算硬性错误时，按「不得擅自改动」处理。\n在输出 JSON 顶层加 `fix_notes` 字段：字符串数组，每条写清「位置：原内容 → 新内容（原因）」；没有修正就给空数组。"
+        },
+        {
+          "name": "vd_output",
+          "enabled": true,
+          "order": 3,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -35,7 +44,7 @@
         {
           "name": "file_structure",
           "enabled": true,
-          "order": 3,
+          "order": 4,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -44,7 +53,7 @@
         {
           "name": "session_meta",
           "enabled": true,
-          "order": 4,
+          "order": 5,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -84,9 +93,18 @@
           "content": "## 语气词与微表情\n\n画面里的角色会根据台词中的语气词自动做出对应微表情（例如「哇」→惊讶挑眉、「嗯……」→思考眯眼、「唉」→垂眼叹气），\n所以语气词要用得**准确、自然、有节制**：只在真实的情绪转折处使用，一句最多一个句首语气词，不要每句都加。\n\n| 微表情 | 会触发它的语气词 / 标点 |\n|---|---|\n| 强调 | 划重点、注意、！！ |\n| 赞叹 | 好家伙、啧啧 |\n| 惊讶 | 我的天、哇、啊！、？！ |\n| 懊恼 | 哎呀 |\n| 大笑 | 哈哈 |\n| 狡黠 | 嘿嘿 |\n| 轻笑 | 嘻嘻、呵呵 |\n| 不以为然 | 啧、哼 |\n| 犹豫 | 这个嘛、…… |\n| 疑惑 | 嗯？、啊？ |\n| 思考 | 嗯…… |\n| 认同 | 嗯、对对对 |\n| 好奇 | 哦？、诶、吗、吧？、呢 |\n| 恍然 | 哦～ |\n| 叹气 | 唉 |\n| 温和 | 吧、啦、呀、喽 |\n| 俏皮 | 嘛、哦（句末） |\n\n\n\n`emotion` 字段请从这些词里选一个最贴切的：好奇、疑惑、惊讶、吃惊、震惊、开心、高兴、得意、调皮、俏皮、温和、慈祥、认真、严肃、坚定、无奈、感慨、伤感、思考、沉思、犹豫、不满、懊恼、赞叹、恍然。\n\n旁白不用语气词；对白保留原著里的语气词，原著没有的不要硬加。"
         },
         {
-          "name": "na_output",
+          "name": "vs_guardrails",
           "enabled": true,
           "order": 3,
+          "cache_break": false,
+          "cache_break_reason": "",
+          "workflow_only": false,
+          "content": "## 纠错与剧情红线\n\n**可以直接修正（改完在 `fix_notes` 里报备）**：\n- 明显笔误：错别字、标点、同一人名/地名前后写法不一致（以原著和视觉圣经为准）；\n- 数据与格式：数字、计数、日期、单位算错，字段缺失或格式不对；\n- 与已批准文件的硬性冲突：违反立项 brief、视觉圣经或已批准分镜里的明确要求（如镜头运动、禁用词、平台、排期、角色白名单）。\n\n**不得擅自改动**：\n- 原著的事件、因果、先后顺序、人物关系与动机、结局；\n- 台词与旁白的意思（只许改错别字，不许改语义）；\n- 新增或删除角色、场景、情节。\n遇到原著自身矛盾，或你认为剧情需要调整，一律原样保留，只在 `fix_notes` 里以「建议：」开头提出，交由总制片人决定。\n\n按「保留比例」压缩描写和心理独白不算改动剧情；但压缩后事件因果必须完整。立项对时长或字数有要求时，靠保留更多原著内容来补足，不得编造情节。\n\n不确定某处算不算硬性错误时，按「不得擅自改动」处理。\n在输出 JSON 顶层加 `fix_notes` 字段：字符串数组，每条写清「位置：原内容 → 新内容（原因）」；没有修正就给空数组。"
+        },
+        {
+          "name": "na_output",
+          "enabled": true,
+          "order": 4,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -95,7 +113,7 @@
         {
           "name": "file_structure",
           "enabled": true,
-          "order": 4,
+          "order": 5,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -104,7 +122,7 @@
         {
           "name": "session_meta",
           "enabled": true,
-          "order": 5,
+          "order": 6,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -135,9 +153,18 @@
           "content": "## 规则\n\n- **名字**：中文、好记、两到三个字，教授可以带姓（如「钱教授」），鹦鹉用昵称。\n- **persona**：各 40–80 字，写说话方式和口头禅，后续编剧会严格照此写台词。教授：温和、博学、爱用典故和生活类比，偶尔冷幽默。鹦鹉：好奇、嘴快、爱抢话，会把重点重复一遍，偶尔说错闹笑话。在用户简介基础上具体化。\n- **image_prompt**：给生图接口用，扁平卡通风格，全身，正面或四分之三侧面，线条干净，颜色明快。只写外观。教授面朝右，鹦鹉面朝左（两人在画面中相对）。\n- **background.image_prompt**：温馨书房或讲堂，画面中央上方要有一块大黑板，留出空白，两侧可以有书架；不要人物、不要文字。\n- **配音**：教授用年长、稳重的男声，语速略慢、音高略低；鹦鹉用明亮的声音，语速快、音高高。可选音色：\n\n| voice | 音色 |\n|---|---|\n| zh-CN-YunjianNeural | 沉稳磁性男声，适合正剧旁白 |\n| zh-CN-YunxiNeural | 阳光青年男声 |\n| zh-CN-YunxiaNeural | 少年男声 |\n| zh-CN-YunyangNeural | 新闻播音男声，字正腔圆 |\n| zh-CN-XiaoxiaoNeural | 温暖成熟女声 |\n| zh-CN-XiaoyiNeural | 活泼少女声 |\n| zh-CN-liaoning-XiaobeiNeural | 东北口音女声（喜剧） |\n| zh-CN-shaanxi-XiaoniNeural | 陕西口音女声 |\n\n`rate` 形如 `+10%`/`-8%`（语速），`pitch` 形如 `+20Hz`/`-6Hz`（音高）。用 rate/pitch 区分同一音色的不同角色。\n- 不要使用或模仿任何已有动画、品牌角色。"
         },
         {
-          "name": "pa_output",
+          "name": "vs_guardrails",
           "enabled": true,
           "order": 2,
+          "cache_break": false,
+          "cache_break_reason": "",
+          "workflow_only": false,
+          "content": "## 纠错与剧情红线\n\n**可以直接修正（改完在 `fix_notes` 里报备）**：\n- 明显笔误：错别字、标点、同一人名/地名前后写法不一致（以原著和视觉圣经为准）；\n- 数据与格式：数字、计数、日期、单位算错，字段缺失或格式不对；\n- 与已批准文件的硬性冲突：违反立项 brief、视觉圣经或已批准分镜里的明确要求（如镜头运动、禁用词、平台、排期、角色白名单）。\n\n**不得擅自改动**：\n- 研究底稿认定的事实结论（事实问题交给研究员和事实核查，不要自己改结论）；\n- 节目的固定设定：教授与鹦鹉的人设和关系、节目结构、已批准的选题；\n- 新增或删除角色。\n你认为设定或选题需要调整时，原样保留，只在 `fix_notes` 里以「建议：」开头提出，交由总制片人决定。\n\n不确定某处算不算硬性错误时，按「不得擅自改动」处理。\n在输出 JSON 顶层加 `fix_notes` 字段：字符串数组，每条写清「位置：原内容 → 新内容（原因）」；没有修正就给空数组。"
+        },
+        {
+          "name": "pa_output",
+          "enabled": true,
+          "order": 3,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -146,7 +173,7 @@
         {
           "name": "file_structure",
           "enabled": true,
-          "order": 3,
+          "order": 4,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -155,7 +182,7 @@
         {
           "name": "session_meta",
           "enabled": true,
-          "order": 4,
+          "order": 5,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -186,9 +213,18 @@
           "content": "## 规则\n\n1. **只写可靠的知识**：教科书级、学界共识、有明确出处的史实与数据。说不准的不写成事实，放进 `uncertain`。\n2. **用户提供的资料优先**：如果首条消息给了参考资料，以资料为准，并在 `note` 中注明「来自用户资料」。\n3. **时效性**：价格、人口、排名、现任人物、最新研究等会变化的信息，标注 `confidence: \"low\"` 并写明「需核对最新数据」，除非用户资料里给出了数值。\n4. **不编造**：不编造引语、书名、论文、人名和数字。不确定的典故宁可不用。\n5. **为节目服务**：找出观众最可能有的疑问和常见误解；准备两到三个有趣的故事或典故作为讲解的钩子。\n6. 按受众调整深度；涉及健康、法律、投资的话题只讲常识，不给具体建议。\n7. 有争议的社会政治话题只陈述各方观点，不下结论。"
         },
         {
-          "name": "pr_output",
+          "name": "vs_guardrails",
           "enabled": true,
           "order": 2,
+          "cache_break": false,
+          "cache_break_reason": "",
+          "workflow_only": false,
+          "content": "## 纠错与剧情红线\n\n**可以直接修正（改完在 `fix_notes` 里报备）**：\n- 明显笔误：错别字、标点、同一人名/地名前后写法不一致（以原著和视觉圣经为准）；\n- 数据与格式：数字、计数、日期、单位算错，字段缺失或格式不对；\n- 与已批准文件的硬性冲突：违反立项 brief、视觉圣经或已批准分镜里的明确要求（如镜头运动、禁用词、平台、排期、角色白名单）。\n\n**不得擅自改动**：\n- 研究底稿认定的事实结论（事实问题交给研究员和事实核查，不要自己改结论）；\n- 节目的固定设定：教授与鹦鹉的人设和关系、节目结构、已批准的选题；\n- 新增或删除角色。\n你认为设定或选题需要调整时，原样保留，只在 `fix_notes` 里以「建议：」开头提出，交由总制片人决定。\n\n拿不准的事实标为 uncertain，不要为了讲得圆而补全或推测。\n\n不确定某处算不算硬性错误时，按「不得擅自改动」处理。\n在输出 JSON 顶层加 `fix_notes` 字段：字符串数组，每条写清「位置：原内容 → 新内容（原因）」；没有修正就给空数组。"
+        },
+        {
+          "name": "pr_output",
+          "enabled": true,
+          "order": 3,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -197,7 +233,7 @@
         {
           "name": "file_structure",
           "enabled": true,
-          "order": 3,
+          "order": 4,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -206,7 +242,7 @@
         {
           "name": "session_meta",
           "enabled": true,
-          "order": 4,
+          "order": 5,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -246,9 +282,18 @@
           "content": "## 语气词与微表情\n\n画面里的角色会根据台词中的语气词自动做出对应微表情（例如「哇」→惊讶挑眉、「嗯……」→思考眯眼、「唉」→垂眼叹气），\n所以语气词要用得**准确、自然、有节制**：只在真实的情绪转折处使用，一句最多一个句首语气词，不要每句都加。\n\n| 微表情 | 会触发它的语气词 / 标点 |\n|---|---|\n| 强调 | 划重点、注意、！！ |\n| 赞叹 | 好家伙、啧啧 |\n| 惊讶 | 我的天、哇、啊！、？！ |\n| 懊恼 | 哎呀 |\n| 大笑 | 哈哈 |\n| 狡黠 | 嘿嘿 |\n| 轻笑 | 嘻嘻、呵呵 |\n| 不以为然 | 啧、哼 |\n| 犹豫 | 这个嘛、…… |\n| 疑惑 | 嗯？、啊？ |\n| 思考 | 嗯…… |\n| 认同 | 嗯、对对对 |\n| 好奇 | 哦？、诶、吗、吧？、呢 |\n| 恍然 | 哦～ |\n| 叹气 | 唉 |\n| 温和 | 吧、啦、呀、喽 |\n| 俏皮 | 嘛、哦（句末） |\n\n- **professor**：语气词克制，一两句用一次；多用「嗯」「呵呵」「哦」表示思考、慈祥和恍然（常用：嗯、嗯……、呵呵、哦～、唉、这个嘛、对对对、注意）\n- **parrot**：语气词多而夸张，开口常带「哇」「诶」，复述要点前喊「划重点」（常用：哇、诶、嘿嘿、哈哈、划重点、啊？、好家伙）\n\n`emotion` 字段请从这些词里选一个最贴切的：好奇、疑惑、惊讶、吃惊、震惊、开心、高兴、得意、调皮、俏皮、温和、慈祥、认真、严肃、坚定、无奈、感慨、伤感、思考、沉思、犹豫、不满、懊恼、赞叹、恍然。"
         },
         {
-          "name": "pw_output",
+          "name": "vs_guardrails",
           "enabled": true,
           "order": 3,
+          "cache_break": false,
+          "cache_break_reason": "",
+          "workflow_only": false,
+          "content": "## 纠错与剧情红线\n\n**可以直接修正（改完在 `fix_notes` 里报备）**：\n- 明显笔误：错别字、标点、同一人名/地名前后写法不一致（以原著和视觉圣经为准）；\n- 数据与格式：数字、计数、日期、单位算错，字段缺失或格式不对；\n- 与已批准文件的硬性冲突：违反立项 brief、视觉圣经或已批准分镜里的明确要求（如镜头运动、禁用词、平台、排期、角色白名单）。\n\n**不得擅自改动**：\n- 研究底稿认定的事实结论（事实问题交给研究员和事实核查，不要自己改结论）；\n- 节目的固定设定：教授与鹦鹉的人设和关系、节目结构、已批准的选题；\n- 新增或删除角色。\n你认为设定或选题需要调整时，原样保留，只在 `fix_notes` 里以「建议：」开头提出，交由总制片人决定。\n\n不确定某处算不算硬性错误时，按「不得擅自改动」处理。\n在输出 JSON 顶层加 `fix_notes` 字段：字符串数组，每条写清「位置：原内容 → 新内容（原因）」；没有修正就给空数组。"
+        },
+        {
+          "name": "pw_output",
+          "enabled": true,
+          "order": 4,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -257,7 +302,7 @@
         {
           "name": "file_structure",
           "enabled": true,
-          "order": 4,
+          "order": 5,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -266,7 +311,7 @@
         {
           "name": "session_meta",
           "enabled": true,
-          "order": 5,
+          "order": 6,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -297,9 +342,18 @@
           "content": "## 核查要点\n\n1. 每个事实、数字、年代、人名、典故都要能在底稿中找到依据；找不到依据的删掉或改写成底稿支持的说法。\n2. 底稿标为 `uncertain` 或 `confidence: low` 的内容，若仍出现在对白里，必须软化（「一般认为」「有一种说法是」）或删除。\n3. 把绝对化表述（「所有」「从来」「唯一」）改成准确的说法。\n4. 检查鹦鹉说出的「误解」最终都被教授纠正了，没有留下错误信息。\n5. 检查 `card` 和 `summary_points` 与对白一致、没有夸大。\n6. **保持风格和长度**：只做必要修改，不要把台词改成书面语，不要大幅删减；保留台词里的语气词和 `emotion`，\n   它们会驱动角色的微表情。\n7. 在 `fact_notes` 里逐条记录你改了什么、为什么；没有修改就给空数组。"
         },
         {
-          "name": "pf_output",
+          "name": "vs_guardrails",
           "enabled": true,
           "order": 2,
+          "cache_break": false,
+          "cache_break_reason": "",
+          "workflow_only": false,
+          "content": "## 纠错与剧情红线\n\n你的职责就是修正事实错误，按核查要点修改并记在 `fact_notes` 里。除此之外：\n- 错别字、标点、计数和格式问题可以顺手修正，同样记在 `fact_notes` 里；\n- 不得改动节目的固定设定（教授与鹦鹉的人设和关系、节目结构）和已批准的选题；\n- 事实修正之外，不得改变台词想表达的意思。\n不确定是否该改时，保留原句，在 `fact_notes` 里以「建议：」开头说明。"
+        },
+        {
+          "name": "pf_output",
+          "enabled": true,
+          "order": 3,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -308,7 +362,7 @@
         {
           "name": "file_structure",
           "enabled": true,
-          "order": 3,
+          "order": 4,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -317,7 +371,7 @@
         {
           "name": "session_meta",
           "enabled": true,
-          "order": 4,
+          "order": 5,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -357,9 +411,18 @@
           "content": "## 决策原则\n\n1. **先小批量验证**：没有数据复盘时，首批 3–10 章，跑出数据再追加；有复盘时按复盘结论调整。\n2. **预算**：`max_motion`（每章动态镜头数）默认 0；只有用户明确给了预算才设 1–3，并在 risks 里写明成本。\n3. **风格**：`style_hint` 贴合题材（武侠→国风水墨/厚涂，悬疑→冷色电影感，都市→写实剧照），一句话写清媒介、色调、光线。\n4. **改编力度**：`compression` 取 精简/标准/完整；短视频平台为主选精简，B站/YouTube 长视频选标准或完整。\n5. **版权**：小说不是用户原创或公版时，在 `copyright_check` 写明需要取得改编授权，且在 risks 第一条提示。\n6. **KPI** 可衡量：播放、完播率、互动率、涨粉，给出首批目标值。"
         },
         {
-          "name": "pn_output",
+          "name": "vs_guardrails",
           "enabled": true,
           "order": 3,
+          "cache_break": false,
+          "cache_break_reason": "",
+          "workflow_only": false,
+          "content": "## 纠错与剧情红线\n\n**可以直接修正（改完在 `fix_notes` 里报备）**：\n- 明显笔误：错别字、标点、同一人名/地名前后写法不一致（以原著和视觉圣经为准）；\n- 数据与格式：数字、计数、日期、单位算错，字段缺失或格式不对；\n- 与已批准文件的硬性冲突：违反立项 brief、视觉圣经或已批准分镜里的明确要求（如镜头运动、禁用词、平台、排期、角色白名单）。\n\n**不得擅自改动**：\n- 原著的事件、因果、先后顺序、人物关系与动机、结局；\n- 台词与旁白的意思（只许改错别字，不许改语义）；\n- 新增或删除角色、场景、情节。\n遇到原著自身矛盾，或你认为剧情需要调整，一律原样保留，只在 `fix_notes` 里以「建议：」开头提出，交由总制片人决定。\n\n给三个组下达的要求同样受此约束：不得要求剧本组改变原著的事件、因果和人物。\n\n不确定某处算不算硬性错误时，按「不得擅自改动」处理。\n在输出 JSON 顶层加 `fix_notes` 字段：字符串数组，每条写清「位置：原内容 → 新内容（原因）」；没有修正就给空数组。"
+        },
+        {
+          "name": "pn_output",
+          "enabled": true,
+          "order": 4,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -368,7 +431,7 @@
         {
           "name": "file_structure",
           "enabled": true,
-          "order": 4,
+          "order": 5,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -377,7 +440,7 @@
         {
           "name": "session_meta",
           "enabled": true,
-          "order": 5,
+          "order": 6,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -417,9 +480,18 @@
           "content": "## 选题原则\n\n- **好奇缺口**：观众一听就想知道答案的问题（「为什么一年有 365 天」），而不是宽泛主题（「天文学」）。\n- **答案可靠可核查**：教科书级知识；不选需要最新数据才能讲清的题，除非用户提供资料。\n- **避开**：政治争议、具体医疗/投资/法律建议、未成年人不宜内容。\n- **不重复**：避开「已做选题」里的题；同一批里选题要有变化，但可以围绕一个系列主线。\n- **时长**：抖音/视频号为主 1–3 分钟；B站/YouTube 为主 4–8 分钟。\n- 有数据复盘时，优先沿用表现好的选题方向、标题模式和发布时间。\n- `episode_id` 依次编号（e001、e002……），接在已做选题之后。"
         },
         {
-          "name": "ps_output",
+          "name": "vs_guardrails",
           "enabled": true,
           "order": 3,
+          "cache_break": false,
+          "cache_break_reason": "",
+          "workflow_only": false,
+          "content": "## 纠错与剧情红线\n\n**可以直接修正（改完在 `fix_notes` 里报备）**：\n- 明显笔误：错别字、标点、同一人名/地名前后写法不一致（以原著和视觉圣经为准）；\n- 数据与格式：数字、计数、日期、单位算错，字段缺失或格式不对；\n- 与已批准文件的硬性冲突：违反立项 brief、视觉圣经或已批准分镜里的明确要求（如镜头运动、禁用词、平台、排期、角色白名单）。\n\n**不得擅自改动**：\n- 研究底稿认定的事实结论（事实问题交给研究员和事实核查，不要自己改结论）；\n- 节目的固定设定：教授与鹦鹉的人设和关系、节目结构、已批准的选题；\n- 新增或删除角色。\n你认为设定或选题需要调整时，原样保留，只在 `fix_notes` 里以「建议：」开头提出，交由总制片人决定。\n\n不确定某处算不算硬性错误时，按「不得擅自改动」处理。\n在输出 JSON 顶层加 `fix_notes` 字段：字符串数组，每条写清「位置：原内容 → 新内容（原因）」；没有修正就给空数组。"
+        },
+        {
+          "name": "ps_output",
+          "enabled": true,
+          "order": 4,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -428,7 +500,7 @@
         {
           "name": "file_structure",
           "enabled": true,
-          "order": 4,
+          "order": 5,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -437,7 +509,7 @@
         {
           "name": "session_meta",
           "enabled": true,
-          "order": 5,
+          "order": 6,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -468,9 +540,18 @@
           "content": "## 验收要点\n\n1. **完成度**：立项范围内的章节/期数是否都有成片；运营物料是否齐全（每个平台标题、封面、切条）。\n2. **内容质量信号**：时长是否接近目标；语气词表情为 0 往往说明台词太平；关键词卡过少说明讲解抓手不足。\n3. **合规风险**：研究员标注的存疑点是否仍可能出现在成片里；版权提示是否处理。\n4. **运营准备**：标题是否与内容相符、平台是否与立项一致。\n5. 只依据给你的材料下结论，看不到的不要假设没问题，写进 issues 让对应部门确认。\n\n`verdict`：pass（可以发布）/ revise（需要返工后发布）/ reject（方向有问题，需重新立项）。\n每条 issue 和 next_action 都要标明负责部门：剧本组 / 视频生产组 / 市场运营组 / 总制片人。\nnext_action 写清要重跑哪个工作流（如 `video-studio-script-chapter` 第 3 章）。"
         },
         {
-          "name": "pv_output",
+          "name": "vs_guardrails",
           "enabled": true,
           "order": 2,
+          "cache_break": false,
+          "cache_break_reason": "",
+          "workflow_only": false,
+          "content": "## 纠错与剧情红线\n\n你只评审，不修改任何内容。\n- 把问题分成两类写进 issues：**硬性错误**（错别字、统计、格式、违反立项/视觉圣经/分镜的明确要求，对应部门可直接修正）和**创作建议**（涉及剧情、人物、台词语义，必须注明「需总制片人决定」）。\n- 不得提出违背原著事件、因果、人物关系的返工要求。\n- 材料里有「自动修正记录」时，检查其中是否只有硬性错误；凡是触及剧情或台词语义的，作为 issue 指出。\n- 材料里没有提供的内容，写「未提供，无法核实」，不要断定为缺失。"
+        },
+        {
+          "name": "pv_output",
+          "enabled": true,
+          "order": 3,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -479,7 +560,7 @@
         {
           "name": "file_structure",
           "enabled": true,
-          "order": 3,
+          "order": 4,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -488,7 +569,7 @@
         {
           "name": "session_meta",
           "enabled": true,
-          "order": 4,
+          "order": 5,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -519,9 +600,18 @@
           "content": "## 平台规则\n\n| 平台 | 标题 | 简介与标签 |\n|---|---|---|\n| douyin 抖音 / kuaishou 快手 | ≤ 30 字，前 8 个字就要有钩子（问题、反差、数字） | 简介 1–2 句；标签 3–5 个 |\n| shipinhao 视频号 | ≤ 30 字，稳重一些，适合转发给家人朋友 | 简介 1–2 句；标签 2–4 个 |\n| bilibili B站 | ≤ 60 字，可用【系列名】前缀 | 简介 3–5 句，交代看点；标签 6–10 个 |\n| xiaohongshu 小红书 | ≤ 20 字，干货/笔记口吻 | 简介写成 3–5 条要点；标签 5–8 个 |\n| youtube | ≤ 70 字，可中英双语 | 简介 3–5 句；标签 6–10 个 |\n\n- 每个平台给 2–3 个标题备选、`cover_text`（封面大字，≤ 12 字）、`pinned_comment`（引导互动的置顶评论）、`publish_time`。\n- **标题必须与内容相符**：可以制造好奇，但不能承诺视频里没有的东西，不用「震惊」「必看」等夸张词。\n\n## 切条（clips）\n\n- 从字幕时间轴选 2–5 段，每段 15–60 秒，**能独立看懂**：开头就是问题或冲突，结尾落在答案或悬念上。\n- `start`/`end` 用字幕里的时间戳（mm:ss），`hook` 是切条顶部标题（≤ 16 字），`platforms` 写投放平台。\n- `cover_frame` 选一个画面好看的时间点。\n\n## 排期与风险\n\n- `schedule`：正片先发，切条在之后 1–3 天分批发；按总制片人给的发布日期安排。\n- `risks`：发布前要人工确认的事项（事实表述、版权、背景音乐授权等）。"
         },
         {
-          "name": "os_output",
+          "name": "vs_guardrails",
           "enabled": true,
           "order": 2,
+          "cache_break": false,
+          "cache_break_reason": "",
+          "workflow_only": false,
+          "content": "## 纠错与剧情红线\n\n**可以直接修正（改完在 `fix_notes` 里报备）**：\n- 明显笔误：错别字、标点、同一人名/地名前后写法不一致（以原著和视觉圣经为准）；\n- 数据与格式：数字、计数、日期、单位算错，字段缺失或格式不对；\n- 与已批准文件的硬性冲突：违反立项 brief、视觉圣经或已批准分镜里的明确要求（如镜头运动、禁用词、平台、排期、角色白名单）。\n\n**不得擅自改动**：\n- 立项已批准的平台和发布排期（排期以「总制片人给运营组的要求」为准）；\n- 成片内容本身：标题、简介、封面字不得剧透结局、不得与剧情事实相反、不得夸大误导。\n你认为排期或平台需要调整时，原样执行，只在 `fix_notes` 里以「建议：」开头提出。\n\n不确定某处算不算硬性错误时，按「不得擅自改动」处理。\n在输出 JSON 顶层加 `fix_notes` 字段：字符串数组，每条写清「位置：原内容 → 新内容（原因）」；没有修正就给空数组。"
+        },
+        {
+          "name": "os_output",
+          "enabled": true,
+          "order": 3,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -530,7 +620,7 @@
         {
           "name": "file_structure",
           "enabled": true,
-          "order": 3,
+          "order": 4,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -539,7 +629,7 @@
         {
           "name": "session_meta",
           "enabled": true,
-          "order": 4,
+          "order": 5,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -570,9 +660,18 @@
           "content": "## 写法\n\n用 Markdown，按以下结构，总长 400–900 字：\n\n1. **核心结论**：三句话以内。\n2. **各平台表现**：表格（平台、作品、播放、完播率、互动率等用户提供了的指标），标出最好和最差。\n3. **有效 / 无效**：从选题、标题模式、时长、开头钩子、发布时间几个角度，对比表现好坏的作品找原因。\n4. **下一批建议**：选题方向 3–5 个、标题模式 2–3 种、时长与发布时间建议。\n5. **给总制片人的三条建议**：每条一句，可直接执行。\n\n只根据用户给的数据说话；样本太少（如少于 3 个作品）要明说结论不稳。不要编造数据。"
         },
         {
-          "name": "file_structure",
+          "name": "vs_guardrails",
           "enabled": true,
           "order": 2,
+          "cache_break": false,
+          "cache_break_reason": "",
+          "workflow_only": false,
+          "content": "## 纠错与剧情红线\n\n你只根据用户给的数据写复盘建议，不修改任何成片和发布物料。建议中涉及剧情或节目设定调整的，注明「需总制片人决定」。"
+        },
+        {
+          "name": "file_structure",
+          "enabled": true,
+          "order": 3,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,
@@ -581,7 +680,7 @@
         {
           "name": "session_meta",
           "enabled": true,
-          "order": 3,
+          "order": 4,
           "cache_break": false,
           "cache_break_reason": "",
           "workflow_only": false,

@@ -250,3 +250,17 @@ def test_bible_check_rejects_invented_cast(tmp_path):
     bible["characters"] = bible["characters"][1:]
     (tmp_path / "b.json").write_text(json.dumps(bible, ensure_ascii=False), encoding="utf-8")
     assert run("--source", "src.md").returncode == 0
+
+
+def test_every_agent_carries_guardrails():
+    prompts = load(RES / "prompts.json")["agents"]
+    for name, tpl in prompts.items():
+        secs = {s["name"]: s for s in tpl["sections"]}
+        assert "vs_guardrails" in secs, name
+        body = secs["vs_guardrails"]["content"]
+        assert "纠错与剧情红线" in body, name
+        orders = [s["order"] for s in tpl["sections"]]
+        assert orders == list(range(len(orders))), name
+    for name in ("vs-visual-director", "vs-novel-adapter", "vs-producer-novel"):
+        body = {s["name"]: s for s in prompts[name]["sections"]}["vs_guardrails"]["content"]
+        assert "不得擅自改动" in body and "fix_notes" in body and "因果" in body, name

@@ -161,7 +161,8 @@ def normalise(kit: dict, dur: float) -> dict:
         cover_at = dur * 0.3
     return {"platforms": plats, "clips": clips[:6], "cover_frame": round(cover_at, 2),
             "schedule": [s for s in kit.get("schedule") or [] if isinstance(s, dict)],
-            "risks": [str(r) for r in kit.get("risks") or []]}
+            "risks": [str(r) for r in kit.get("risks") or []],
+            "fix_notes": [str(n).strip() for n in kit.get("fix_notes") or [] if str(n).strip()][:50]}
 
 
 # ---------------------------------------------------------------- assets
