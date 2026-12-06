@@ -75,12 +75,34 @@ def notes(value) -> str:
     return str(value or "").strip()
 
 
+def release_lines(value) -> str:
+    """Render brief.release_plan (list of batches, dict or plain text) as bullet lines."""
+    if isinstance(value, dict):
+        value = [value]
+    if isinstance(value, list):
+        rows = []
+        for b in value:
+            if isinstance(b, dict):
+                when = b.get("publish_date") or b.get("date") or ""
+                what = b.get("chapters") or b.get("episodes") or ""
+                batch = f"第{b['batch']}批" if b.get("batch") not in (None, "") else "一批"
+                rows.append(f"- {batch}：{what or '—'}，发布日期 {when or '未定'}")
+            elif str(b).strip():
+                rows.append(f"- {b}")
+        return "\n".join(rows)
+    return f"- {value}" if str(value or "").strip() else ""
+
+
 def write_notes(plan: dict, title: str) -> None:
     Path("plan").mkdir(exist_ok=True)
     for key, file, dept in (("notes_for_script", "notes_script.md", "剧本组"),
                             ("notes_for_production", "notes_production.md", "视频生产组"),
                             ("notes_for_ops", "notes_ops.md", "市场运营组")):
         body = notes(plan.get(key))
+        if file == "notes_ops.md" and release_lines(plan.get("release_plan")):
+            # The ops strategist only sees notes_ops.md, so the approved schedule must travel with it.
+            body = (body + "\n\n" if body else "") + ("## 立项已批准的发布排期（必须遵守，不得自行改期）\n\n"
+                                                      + release_lines(plan.get("release_plan")))
         Path("plan", file).write_text(f"# 总制片人给{dept}的要求（{title}）\n\n{body or '（无特别要求）'}\n", encoding="utf-8")
 
 

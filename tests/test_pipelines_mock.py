@@ -257,3 +257,19 @@ def test_report_novel_finds_publish_kit(tmp_path: Path):
     report = (ws / "cache/producer/report.md").read_text(encoding="utf-8")
     assert "output/publish：切条 0 条、封面 1 张" in report.replace("\\", "/")
     assert "未生成（市场运营组未运行或失败）" not in report
+
+
+def test_brief_apply_passes_release_plan_to_ops(tmp_path: Path):
+    """Regression: release_plan never reached the ops strategist, which then invented its own dates."""
+    (tmp_path / "plan").mkdir()
+    (tmp_path / "plan/brief.json").write_text(json.dumps({
+        "project_title": "测试", "platforms": ["bilibili"], "chapter_start": 1, "chapter_end": 1,
+        "release_plan": [{"batch": 1, "chapters": "1-1", "publish_date": "2026-12-18"}],
+        "notes_for_ops": ["B站单集一次投完"]}, ensure_ascii=False), encoding="utf-8")
+    run(tmp_path, "brief_apply", "--kind", "novel", "--input", "plan/brief.json")
+    ops = (tmp_path / "plan/notes_ops.md").read_text(encoding="utf-8")
+    assert "B站单集一次投完" in ops and "发布日期 2026-12-18" in ops and "不得自行改期" in ops
+    (tmp_path / "plan/brief.json").write_text(json.dumps({
+        "project_title": "测试", "release_plan": "2026-12-18"}, ensure_ascii=False), encoding="utf-8")
+    run(tmp_path, "brief_apply", "--kind", "novel", "--input", "plan/brief.json")
+    assert "- 2026-12-18" in (tmp_path / "plan/notes_ops.md").read_text(encoding="utf-8")
