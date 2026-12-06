@@ -73,11 +73,20 @@
       "default": "tts-1",
       "description": "TTS_PROVIDER=openai 时的模型名。"
     },
+    "IMAGE_PROVIDER": {
+      "type": "string",
+      "enum": [
+        "openai",
+        "seedream"
+      ],
+      "default": "openai",
+      "description": "图片服务：openai = OpenAI 及兼容 /images/generations 的平台；seedream = 字节跳动 BytePlus ModelArk 的 Seedream（支持最多 10 张参考图，按张计费）。"
+    },
     "IMAGE_API_BASE": {
       "type": "string",
       "format": "uri",
       "default": "https://api.openai.com/v1",
-      "description": "OpenAI 兼容图片接口地址（到 /v1 为止），调用 POST {base}/images/generations。很多国内平台也提供兼容接口。"
+      "description": "图片接口地址（到 /v1 或 /api/v3 为止）。OpenAI 默认 https://api.openai.com/v1；选 seedream 且保持默认时自动改用 https://ark.ap-southeast.bytepluses.com/api/v3。"
     },
     "IMAGE_API_KEY": {
       "type": "string",
@@ -88,12 +97,17 @@
     "IMAGE_MODEL": {
       "type": "string",
       "default": "gpt-image-1",
-      "description": "图片模型名。"
+      "description": "图片模型名。OpenAI 如 gpt-image-1；Seedream 填 BytePlus 控制台「模型/接入点」里显示的模型 ID。"
     },
     "IMAGE_SIZE": {
       "type": "string",
       "default": "1536x1024",
       "description": "请求的图片尺寸，需为所选模型支持的值；渲染时会自动裁切缩放到成片尺寸。"
+    },
+    "IMAGE_USE_PORTRAITS": {
+      "type": "boolean",
+      "default": true,
+      "description": "生成镜头时，把出场角色的定妆图（meta/portraits/01_角色名.png 等）作为参考图一起发送，让人物长相和服装保持一致。Seedream 第一张参考图免费；OpenAI 会改走 /images/edits 并按输入图片计费。"
     },
     "VIDEO_PROVIDER": {
       "type": "string",

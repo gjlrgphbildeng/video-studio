@@ -4,6 +4,7 @@ Agent outputs are replaced by fixture JSON. Requires ffmpeg/ffprobe and Pillow.
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -300,3 +301,105 @@ def test_fix_notes_survive_and_reach_the_report(tmp_path: Path):
     report = (ws / "cache/producer/report.md").read_text(encoding="utf-8")
     assert "## 自动修正记录（事后报备）" in report
     assert "- 立项：platforms" in report and "- 视觉圣经：小陆" in report and "- 第 0001 章分镜：建议：" in report
+
+
+def _fake_image_api():
+    """Tiny local stand-in for Seedream / OpenAI image endpoints that records every request."""
+    import http.server
+    import threading
+    from io import BytesIO
+    from PIL import Image as _Image
+    buf = BytesIO()
+    _Image.new("RGB", (64, 40), (90, 120, 150)).save(buf, "PNG")
+    png_b64 = base64.b64encode(buf.getvalue()).decode()
+    seen = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            seen.append({"path": self.path, "ctype": self.headers["Content-Type"], "body": body})
+            out = json.dumps({"data": [{"b64_json": png_b64}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, seen
+
+
+def _shots_workspace(ws: Path):
+    from PIL import Image as _Image
+    (ws / "meta/portraits").mkdir(parents=True)
+    (ws / "meta/visual_bible.json").write_text(json.dumps({
+        "style": "写实", "negative": "无文字",
+        "characters": [{"name": "周维德", "aliases": ["老周"], "appearance": "六十岁，灰色中山装"},
+                       {"name": "陆晓峰", "aliases": ["小陆"], "appearance": "二十四岁，藏青夹克"}]},
+        ensure_ascii=False), encoding="utf-8")
+    _Image.new("RGB", (1024, 1536), (200, 180, 160)).save(ws / "meta/portraits/01_周维德.png")  # 陆晓峰 has none
+    (ws / "video/0001").mkdir(parents=True)
+    (ws / "video/0001/script.json").write_text(json.dumps({"shots": [
+        {"id": "s001", "image_prompt": "老周在弄堂口", "characters": ["老周"]},
+        {"id": "s002", "image_prompt": "小陆在烟纸店", "characters": ["小陆"]},
+        {"id": "s003", "image_prompt": "空弄堂", "characters": []}]}, ensure_ascii=False), encoding="utf-8")
+
+
+def _run_image_gen(ws: Path, extra_env: dict):
+    env = {k: v for k, v in os.environ.items() if k.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
+    env.update({"NO_PROXY": "127.0.0.1,localhost", "VIDEO_WIDTH": "320", "VIDEO_HEIGHT": "180",
+                "IMAGE_API_KEY": "test-key", **extra_env})
+    env.pop("VS_MOCK", None)
+    proc = subprocess.run([sys.executable, "-I", str(LIB / "image_gen/image_gen.py"), "--mode", "shots",
+                           "--script", "video/0001/script.json", "--bible", "meta/visual_bible.json",
+                           "--out-dir", "video/0001/images", "--workers", "1"],
+                          cwd=ws, env=env, capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert sorted(p.name for p in (ws / "video/0001/images").glob("*.png")) == ["s001.png", "s002.png", "s003.png"]
+
+
+def test_image_gen_seedream_sends_portrait_refs(tmp_path: Path):
+    srv, seen = _fake_image_api()
+    try:
+        _shots_workspace(tmp_path)
+        _run_image_gen(tmp_path, {"IMAGE_PROVIDER": "seedream", "IMAGE_MODEL": "seedream-test",
+                                  "IMAGE_API_BASE": f"http://127.0.0.1:{srv.server_port}/api/v3"})
+    finally:
+        srv.shutdown()
+    assert len(seen) == 3 and all(r["path"] == "/api/v3/images/generations" for r in seen)
+    bodies = {json.loads(r["body"])["prompt"].split("画面：")[1].split("。")[0]: json.loads(r["body"]) for r in seen}
+    zhou = bodies["老周在弄堂口"]
+    assert zhou["model"] == "seedream-test" and zhou["watermark"] is False and zhou["size"] == "1536x1024"
+    assert len(zhou["image"]) == 1 and zhou["image"][0].startswith("data:image/jpeg;base64,")
+    assert "参考图依次是：周维德" in zhou["prompt"]
+    assert "image" not in bodies["小陆在烟纸店"]  # no portrait on disk for 陆晓峰
+    assert "image" not in bodies["空弄堂"] and "参考图" not in bodies["空弄堂"]["prompt"]
+
+
+def test_image_gen_openai_uses_edits_only_with_refs(tmp_path: Path):
+    srv, seen = _fake_image_api()
+    try:
+        _shots_workspace(tmp_path)
+        _run_image_gen(tmp_path, {"IMAGE_API_BASE": f"http://127.0.0.1:{srv.server_port}/v1"})
+    finally:
+        srv.shutdown()
+    paths = sorted(r["path"] for r in seen)
+    assert paths == ["/v1/images/edits", "/v1/images/generations", "/v1/images/generations"]
+    edit = next(r for r in seen if r["path"].endswith("/edits"))
+    assert edit["ctype"].startswith("multipart/form-data") and b'name="image[]"' in edit["body"]
+
+
+def test_image_gen_portraits_can_be_switched_off(tmp_path: Path):
+    srv, seen = _fake_image_api()
+    try:
+        _shots_workspace(tmp_path)
+        _run_image_gen(tmp_path, {"IMAGE_PROVIDER": "seedream", "IMAGE_MODEL": "seedream-test",
+                                  "IMAGE_USE_PORTRAITS": "false",
+                                  "IMAGE_API_BASE": f"http://127.0.0.1:{srv.server_port}/api/v3"})
+    finally:
+        srv.shutdown()
+    assert all("image" not in json.loads(r["body"]) for r in seen)

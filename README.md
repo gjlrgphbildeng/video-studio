@@ -58,6 +58,8 @@
 
 | 设置 | 说明 |
 |---|---|
+| `IMAGE_PROVIDER` | `openai`（默认）或 `seedream`（BytePlus ModelArk，按张计费，支持最多 10 张参考图） |
+| `IMAGE_USE_PORTRAITS` | 默认开：生成镜头时把出场角色的定妆图 `meta/portraits/NN_角色名.png` 作为参考图，保持人物一致 |
 | `IMAGE_API_BASE` / `IMAGE_API_KEY` / `IMAGE_MODEL` / `IMAGE_SIZE` | OpenAI 兼容图片接口（`POST {base}/images/generations`）。小说线必需；节目线可不用 |
 | `TTS_PROVIDER` | `edge`（默认，免费，需联网）或 `openai`（任意 OpenAI 兼容 `/audio/speech`） |
 | `VIDEO_WIDTH` / `VIDEO_HEIGHT` / `VIDEO_FPS` | 默认 1920×1080@25；竖屏改 1080×1920 |

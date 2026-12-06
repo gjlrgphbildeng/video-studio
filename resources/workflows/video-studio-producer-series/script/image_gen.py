@@ -28,6 +28,7 @@ import os
 import sys
 import subprocess
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -99,37 +100,103 @@ def font(size: int) -> ImageFont.FreeTypeFont:
 
 
 # ---------------------------------------------------------------- API
-def api_generate(prompt: str, size: str | None = None) -> Image.Image:
+OPENAI_BASE = "https://api.openai.com/v1"
+SEEDREAM_BASE = "https://ark.ap-southeast.bytepluses.com/api/v3"
+MAX_REFS = 10  # Seedream 5.x accepts up to 10 reference images per request
+
+
+def image_provider() -> str:
+    p = env("IMAGE_PROVIDER", "openai").lower()
+    return p if p in ("openai", "seedream") else "openai"
+
+
+def ref_jpeg(path: Path, max_side: int = 1024) -> bytes:
+    """Downscale a reference portrait so requests stay small (portraits are often 2–3 MB PNGs)."""
+    img = Image.open(path).convert("RGB")
+    img.thumbnail((max_side, max_side))
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=90)
+    return buf.getvalue()
+
+
+def _image_from_response(data: dict) -> Image.Image:
+    item = (data.get("data") or [{}])[0]
+    if item.get("b64_json"):
+        raw = base64.b64decode(item["b64_json"])
+    elif item.get("url"):
+        with urllib.request.urlopen(item["url"], timeout=300) as r:
+            raw = r.read()
+    else:
+        raise RuntimeError(f"响应中没有图片：{str(data)[:200]}")
+    return Image.open(io.BytesIO(raw)).convert("RGBA")
+
+
+def _post(req: urllib.request.Request) -> dict:
+    try:
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            return json.loads(resp.read())
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", "replace")[:300]
+        err = RuntimeError(f"HTTP {exc.code}：{body}")
+        err.retryable = exc.code == 429 or exc.code >= 500  # type: ignore[attr-defined]
+        raise err from None
+
+
+def _json_request(url: str, key: str, payload: dict) -> urllib.request.Request:
+    return urllib.request.Request(
+        url, data=json.dumps(payload).encode(), method="POST",
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+
+
+def _multipart_request(url: str, key: str, fields: dict, files: list[tuple[str, str, bytes]]) -> urllib.request.Request:
+    boundary = "vs" + hashlib.md5(os.urandom(16)).hexdigest()
+    parts = []
+    for name, value in fields.items():
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode())
+    for name, filename, data in files:
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{filename}"\r\n'
+                     f"Content-Type: image/jpeg\r\n\r\n".encode() + data + b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode())
+    return urllib.request.Request(
+        url, data=b"".join(parts), method="POST",
+        headers={"Authorization": f"Bearer {key}", "Content-Type": f"multipart/form-data; boundary={boundary}"})
+
+
+def api_generate(prompt: str, size: str | None = None, refs: list[Path] | None = None) -> Image.Image:
+    """Generate one image. refs: character portraits to keep faces/costumes consistent (optional)."""
     key = env("IMAGE_API_KEY")
     if not key:
         raise RuntimeError("未配置 IMAGE_API_KEY（或开启 VS_MOCK 演示模式）")
-    base = env("IMAGE_API_BASE", "https://api.openai.com/v1").rstrip("/")
-    body = json.dumps({
-        "model": env("IMAGE_MODEL", "gpt-image-1"),
-        "prompt": prompt[:3800],
-        "size": size or env("IMAGE_SIZE", "1536x1024"),
-        "n": 1,
-    }).encode()
-    req = urllib.request.Request(
-        f"{base}/images/generations", data=body, method="POST",
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-    )
+    provider = image_provider()
+    base = env("IMAGE_API_BASE", OPENAI_BASE).rstrip("/")
+    model = env("IMAGE_MODEL", "gpt-image-1")
+    size = size or env("IMAGE_SIZE", "1536x1024")
+    refs = [p for p in (refs or []) if p.is_file()][:MAX_REFS]
+    if provider == "seedream":
+        if base == OPENAI_BASE:
+            base = SEEDREAM_BASE
+        if model.startswith(("gpt-image", "dall-e")):
+            raise RuntimeError("IMAGE_PROVIDER=seedream 时，请在 IMAGE_MODEL 填 BytePlus 控制台里的 Seedream 模型 ID")
+        payload = {"model": model, "prompt": prompt[:3800], "size": size, "response_format": "b64_json",
+                   "watermark": False, "sequential_image_generation": "disabled"}
+        if refs:
+            payload["image"] = ["data:image/jpeg;base64," + base64.b64encode(ref_jpeg(p)).decode() for p in refs]
+        make = lambda: _json_request(f"{base}/images/generations", key, payload)  # noqa: E731
+    elif refs:
+        jpegs = [(f"image[]", f"ref{i + 1}.jpg", ref_jpeg(p)) for i, p in enumerate(refs)]
+        fields = {"model": model, "prompt": prompt[:3800], "size": size, "n": "1"}
+        make = lambda: _multipart_request(f"{base}/images/edits", key, fields, jpegs)  # noqa: E731
+    else:
+        payload = {"model": model, "prompt": prompt[:3800], "size": size, "n": 1}
+        make = lambda: _json_request(f"{base}/images/generations", key, payload)  # noqa: E731
     last = None
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=300) as resp:
-                data = json.loads(resp.read())
-            item = (data.get("data") or [{}])[0]
-            if item.get("b64_json"):
-                raw = base64.b64decode(item["b64_json"])
-            elif item.get("url"):
-                with urllib.request.urlopen(item["url"], timeout=300) as r:
-                    raw = r.read()
-            else:
-                raise RuntimeError(f"响应中没有图片：{str(data)[:200]}")
-            return Image.open(io.BytesIO(raw)).convert("RGBA")
+            return _image_from_response(_post(make()))
         except Exception as exc:
             last = exc
+            if getattr(exc, "retryable", True) is False:
+                break
             time.sleep(4 * (attempt + 1))
     raise RuntimeError(f"图片生成失败：{last}")
 
@@ -392,6 +459,20 @@ def draw_study(w: int, h: int) -> Image.Image:
 
 
 # ---------------------------------------------------------------- modes
+def portrait_refs(bible: dict, folder: Path) -> tuple[dict[str, str], dict[str, Path]]:
+    """Map every name/alias to its canonical name, and canonical names to meta/portraits/NN_name.(png|jpg)."""
+    canon, refs = {}, {}
+    for i, c in enumerate(bible.get("characters", [])):
+        for n in [c["name"]] + c.get("aliases", []):
+            canon[n] = c["name"]
+        for ext in (".png", ".jpg", ".jpeg"):
+            p = folder / f"{i + 1:02d}_{c['name']}{ext}"
+            if p.is_file():
+                refs[c["name"]] = p
+                break
+    return canon, refs
+
+
 def mode_shots(args) -> tuple[int, int, list[str]]:
     script = json.loads(Path(args.script).read_text(encoding="utf-8"))
     bible = json.loads(Path(args.bible).read_text(encoding="utf-8")) if args.bible else {}
@@ -399,6 +480,8 @@ def mode_shots(args) -> tuple[int, int, list[str]]:
     for c in bible.get("characters", []):
         for n in [c["name"]] + c.get("aliases", []):
             looks[n] = f"{c['name']}：{c['appearance']}"
+    use_refs = env("IMAGE_USE_PORTRAITS", "true").lower() not in ("0", "false", "no", "off")
+    canon, portraits = portrait_refs(bible, Path(args.portraits)) if use_refs else ({}, {})
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     jobs = []
@@ -407,14 +490,19 @@ def mode_shots(args) -> tuple[int, int, list[str]]:
         if path.exists():
             continue
         cast = "；".join(dict.fromkeys(looks[c] for c in shot.get("characters", []) if c in looks))
+        names = [n for n in dict.fromkeys(canon[c] for c in shot.get("characters", []) if c in canon)
+                 if n in portraits][:MAX_REFS]
+        refs = [portraits[n] for n in names]
         prompt = "。".join(p for p in [
             bible.get("style", ""),
             f"人物设定（保持一致）：{cast}" if cast else "",
+            (f"参考图依次是：{'、'.join(names)}。人物的脸、发型和服装与对应参考图保持一致；"
+             "参考图只决定人物外貌，构图、场景、动作和表情按下面的画面描述，不要照搬参考图的背景和姿势") if refs else "",
             f"画面：{shot['image_prompt']}",
             f"表情与情绪（依据配音语气）：{shot['voice_expression']}" if shot.get("voice_expression") else "",
             bible.get("negative", "画面中不要出现任何文字、字幕、水印"),
         ] if p)
-        jobs.append((shot["id"], prompt, path))
+        jobs.append((shot["id"], prompt, path, refs))
     return run_jobs(jobs, args.workers)
 
 
@@ -436,9 +524,10 @@ def run_jobs(jobs, workers: int) -> tuple[int, int, list[str]]:
     mock = env_bool("VS_MOCK")
 
     def one(job):
-        label, prompt, path = job
+        label, prompt, path, *rest = job
+        refs = rest[0] if rest else None
         try:
-            img = mock_scene(prompt, label, W, H) if mock else cover(api_generate(prompt), W, H)
+            img = mock_scene(prompt, label, W, H) if mock else cover(api_generate(prompt, refs=refs), W, H)
             tmp = path.with_suffix(".part.png")
             img.convert("RGB").save(tmp)
             tmp.replace(path)
@@ -538,6 +627,7 @@ def main() -> int:
     ap.add_argument("--bible", default="")
     ap.add_argument("--cast", default="")
     ap.add_argument("--out-dir", required=True)
+    ap.add_argument("--portraits", default="meta/portraits", help="shots: reference portraits NN_name.png")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--builtin", action="store_true", help="cast: always use the built-in drawings")
     ap.add_argument("--builtin-flag", default="", help="cast: '是'/'yes'/'true' behaves like --builtin")
