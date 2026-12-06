@@ -102,7 +102,8 @@ def collect_novel(plan: dict) -> list[str]:
         if lines:
             samples.append(f"- {d.name}：" + " / ".join(lines))
     rows += ["## 改编样例（前 3 章开头）", ""] + (samples or ["- 无"]) + [""]
-    return rows + ops_section([Path("output")])
+    # 运营组（video-studio-ops-kit）在小说线把物料写到 ops_dir=output/publish，与成片同级目录下的 publish/
+    return rows + ops_section([final.parent / "publish"])
 
 
 def collect_series(plan: dict) -> list[str]:

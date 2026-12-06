@@ -238,3 +238,22 @@ def test_brief_apply_novel(tmp_path: Path):
     assert "<WF_VAR>end_chapter:5</WF_VAR>" in out and "<WF_VAR>max_motion:12</WF_VAR>" in out  # clamped
     plan = json.loads((tmp_path / "plan/brief.json").read_text(encoding="utf-8"))
     assert plan["platforms"] == ["bilibili", "xiaohongshu"]
+
+
+def test_report_novel_finds_publish_kit(tmp_path: Path):
+    """Regression: sub_ops writes the novel kit to output/publish; the report used to look in output/."""
+    ws = tmp_path
+    (ws / "plan").mkdir()
+    (ws / "plan/brief.json").write_text(json.dumps({"project_title": "测试", "platforms": ["bilibili"]},
+                                                   ensure_ascii=False), encoding="utf-8")
+    pub = ws / "output/publish"
+    (pub / "covers").mkdir(parents=True)
+    (pub / "covers/cover_bilibili.png").write_bytes(b"png")
+    (pub / "publish_kit.json").write_text(json.dumps(
+        {"platforms": [{"platform": "bilibili", "name": "B站", "titles": ["第一集"]}]}, ensure_ascii=False),
+        encoding="utf-8")
+    run(ws, "production_report", "collect", "--kind", "novel", "--plan", "plan/brief.json",
+        "--out", "cache/producer/report.md")
+    report = (ws / "cache/producer/report.md").read_text(encoding="utf-8")
+    assert "output/publish：切条 0 条、封面 1 张" in report.replace("\\", "/")
+    assert "未生成（市场运营组未运行或失败）" not in report
