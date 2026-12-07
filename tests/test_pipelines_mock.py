@@ -542,3 +542,20 @@ def test_text_check_catches_duplicated_labels_and_lone_characters():
     shot = {"image_prompt": "账页上画了两个「正」字：「正」"}
     assert mod.expected_counts(shot) == {"正": 2}
     assert mod.check_text([("正", 0.9), ("正", 0.9)], ["正"], mod.expected_counts(shot))["status"] == "pass"
+
+
+def test_close_up_gets_blurred_scene_hint_not_full_look():
+    import importlib.util
+    from pathlib import Path
+    p = Path(__file__).resolve().parents[1] / "resources/script-library/vs/image_gen/image_gen.py"
+    spec = importlib.util.spec_from_file_location("ig_close", p)
+    ig = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ig)
+    look = "墙上贴着红章动迁公告"
+    wide = ig.scene_line({"location": "弄堂口", "image_prompt": "远景，人群仰头"}, look)
+    assert wide == "场景（弄堂口）：墙上贴着红章动迁公告"
+    close = ig.scene_line({"location": "弄堂口", "image_prompt": "近景，抄本摊开"}, look)
+    assert "公告" not in close and "虚化的弄堂口" in close and "本镜是近景" in close
+    tight = ig.scene_line({"location": "弄堂口", "image_prompt": "特写，笔尖"}, look)
+    assert "本镜是特写" in tight
+    assert ig.scene_line({"location": "", "image_prompt": "近景"}, look) == ""

@@ -588,6 +588,22 @@ def portrait_refs(bible: dict, folder: Path) -> tuple[dict[str, str], dict[str, 
     return canon, refs
 
 
+CLOSE_UP = re.compile(r"^\s*(大特写|特写|近景)")
+
+
+def scene_line(shot, look: str) -> str:
+    """Full location look for wide shots; close-ups only get a blurred hint, so
+    the look cannot pull the frame wide or paint its signs and slogans in."""
+    name = str(shot.get("location") or "").strip()
+    if not name or not look:
+        return ""
+    m = CLOSE_UP.match(str(shot.get("image_prompt") or ""))
+    if m:
+        return (f"背景是虚化的{name}，只看得出大致色调和轮廓，看不清任何细节；"
+                f"本镜是{m.group(1)}，主体占满画面，不要拉成全景，背景里不要出现墙上大字、标语、告示或任何字迹")
+    return f"场景（{name}）：{look}"
+
+
 def mode_shots(args) -> tuple[int, int, list[str]]:
     script = json.loads(Path(args.script).read_text(encoding="utf-8"))
     bible = json.loads(Path(args.bible).read_text(encoding="utf-8")) if args.bible else {}
@@ -617,7 +633,7 @@ def mode_shots(args) -> tuple[int, int, list[str]]:
             f"人物设定（保持一致）：{cast}" if cast else "",
             (f"参考图依次是：{'、'.join(names)}。人物的脸、发型和服装与对应参考图保持一致；"
              "参考图只决定人物外貌，构图、场景、动作和表情按下面的画面描述，不要照搬参考图的背景和姿势") if refs else "",
-            f"场景（{shot['location']}）：{place}" if place else "",
+            scene_line(shot, place),
             f"画面：{shot['image_prompt']}",
             f"表情与情绪（依据配音语气）：{shot['voice_expression']}" if shot.get("voice_expression") else "",
             bible.get("negative", "画面中不要出现任何文字、字幕、水印"),
