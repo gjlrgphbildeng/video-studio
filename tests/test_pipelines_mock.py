@@ -380,7 +380,7 @@ def test_image_gen_seedream_sends_portrait_refs(tmp_path: Path):
     assert len(zhou["image"]) == 1 and zhou["image"][0].startswith("data:image/jpeg;base64,")
     assert "参考图依次是：周维德" in zhou["prompt"]
     assert "image" not in bodies["小陆在烟纸店"]  # no portrait on disk for 陆晓峰
-    assert "场景（烟纸店）：木板小棚，墙上一部黑色拨盘电话" in bodies["小陆在烟纸店"]["prompt"]
+    assert "场景（烟纸店，地名只是说明，不要写成招牌或任何文字）：木板小棚，墙上一部黑色拨盘电话" in bodies["小陆在烟纸店"]["prompt"]
     assert "场景（" not in zhou["prompt"]  # shot without a location gets no scene line
     assert all("字迹一律模糊不可辨认" in b["prompt"] for b in bodies.values())
     assert "image" not in bodies["空弄堂"] and "参考图" not in bodies["空弄堂"]["prompt"]
@@ -536,9 +536,14 @@ def test_text_check_catches_duplicated_labels_and_lone_characters():
     lines = [("住户变动登记", 0.95), ("变动原因", 0.9), ("签字人", 0.9), ("变动原因", 0.9), ("签字人", 0.9), ("拆", 0.97)]
     v = mod.check_text(lines, ["住户变动登记", "变动原因", "签字人"])
     assert v["status"] == "fail"
-    assert [i["status"] for i in v["items"]] == ["pass", "fail", "fail"]
+    assert [i["status"] for i in v["items"]] == ["pass", "fail", "fail", "fail"]
     assert v["items"][1]["read"] == "出现 2 次（应 1 次）"
-    assert v["extra"] == ["拆"]  # a lone painted character is reported for review
+    assert v["extra"] == ["拆"]  # a lone painted character is stray text
+    assert v["items"][-1] == {"text": "（多余文字）", "status": "fail", "read": "拆"}
+    # stray digits are only listed; stray Chinese with no pinned text at all still fails
+    assert mod.check_text([("66", 0.95)], [])["status"] == "pass"
+    assert mod.check_text([("66", 0.95)], [])["extra"] == ["66"]
+    assert mod.check_text([("传乎电话棚", 0.9)], [])["status"] == "fail"
     shot = {"image_prompt": "账页上画了两个「正」字：「正」"}
     assert mod.expected_counts(shot) == {"正": 2}
     assert mod.check_text([("正", 0.9), ("正", 0.9)], ["正"], mod.expected_counts(shot))["status"] == "pass"
@@ -553,9 +558,57 @@ def test_close_up_gets_blurred_scene_hint_not_full_look():
     spec.loader.exec_module(ig)
     look = "墙上贴着红章动迁公告"
     wide = ig.scene_line({"location": "弄堂口", "image_prompt": "远景，人群仰头"}, look)
-    assert wide == "场景（弄堂口）：墙上贴着红章动迁公告"
+    assert wide == "场景（弄堂口，地名只是说明，不要写成招牌或任何文字）：墙上贴着红章动迁公告"
     close = ig.scene_line({"location": "弄堂口", "image_prompt": "近景，抄本摊开"}, look)
     assert "公告" not in close and "虚化的弄堂口" in close and "本镜是近景" in close
     tight = ig.scene_line({"location": "弄堂口", "image_prompt": "特写，笔尖"}, look)
     assert "本镜是特写" in tight
     assert ig.scene_line({"location": "", "image_prompt": "近景"}, look) == ""
+
+
+def test_image_gen_redraws_stray_chinese_even_without_pinned_text(tmp_path: Path):
+    """A shot with no 「」 text that comes back with a garbled sign is redrawn, not passed."""
+    pytest.importorskip("rapidocr_onnxruntime")
+    import http.server
+    import threading
+    pictures = [_text_image_b64("传乎电话棚"), _text_image_b64("")]
+    seen = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            seen.append(1)
+            out = json.dumps({"data": [{"b64_json": pictures[min(len(seen), 2) - 1]}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        (tmp_path / "meta").mkdir()
+        (tmp_path / "meta/visual_bible.json").write_text(json.dumps({"style": "写实。", "characters": []},
+                                                                    ensure_ascii=False), encoding="utf-8")
+        (tmp_path / "video/0001").mkdir(parents=True)
+        (tmp_path / "video/0001/script.json").write_text(json.dumps({"shots": [
+            {"id": "s038", "image_prompt": "中景，电话棚前小陆甩手", "characters": []}]},
+            ensure_ascii=False), encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if k.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
+        env.update({"NO_PROXY": "127.0.0.1,localhost", "VIDEO_WIDTH": "1280", "VIDEO_HEIGHT": "720",
+                    "IMAGE_API_KEY": "k", "IMAGE_PROVIDER": "seedream", "IMAGE_MODEL": "seedream-test",
+                    "IMAGE_API_BASE": f"http://127.0.0.1:{srv.server_port}/api/v3"})
+        env.pop("VS_MOCK", None)
+        proc = subprocess.run([sys.executable, "-I", str(LIB / "image_gen/image_gen.py"), "--mode", "shots",
+                               "--script", "video/0001/script.json", "--bible", "meta/visual_bible.json",
+                               "--out-dir", "video/0001/images"], cwd=tmp_path, env=env,
+                              capture_output=True, text=True, timeout=300)
+    finally:
+        srv.shutdown()
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert len(seen) == 2
+    report = json.loads((tmp_path / "video/0001/images/text_check.json").read_text(encoding="utf-8"))
+    assert report["s038"]["status"] == "pass" and report["s038"]["attempts"] == 2

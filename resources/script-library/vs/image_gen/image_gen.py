@@ -537,6 +537,9 @@ def _occurrences(lines: list[tuple[str, float]], text: str) -> int:
     return sum(_norm(t).count(r) for t, _ in lines) if r else 0
 
 
+CJK = re.compile(r"[\u4e00-\u9fff]")
+
+
 def check_text(lines: list[tuple[str, float]], required: list[str], expected: dict[str, int] | None = None) -> dict:
     """pass: every pinned text read back exactly; near: OCR misread a few characters but digits/letters match;
     fail: something pinned is missing or different. Extra legible text is listed for a human to look at."""
@@ -571,6 +574,12 @@ def check_text(lines: list[tuple[str, float]], required: list[str], expected: di
         return (len(n) >= 2 and conf >= 0.8) or (len(n) == 1 and "\u4e00" <= n <= "\u9fff" and conf >= 0.9)
 
     extra = [t for t, conf in lines if legible(t, conf) and not any(related(t, r) for r in required)]
+    # stray Chinese (a garbled sign, a fake notice, a lone painted character) is visible to every viewer,
+    # so it fails and is redrawn; stray digits/latin (door numbers, texture noise) are only listed
+    stray = [t for t in extra if CJK.search(t)]
+    if stray:
+        items.append({"text": "（多余文字）", "status": "fail", "read": "、".join(stray)})
+        worst = "fail"
     return {"status": worst, "items": items, "extra": extra}
 
 
@@ -599,9 +608,9 @@ def scene_line(shot, look: str) -> str:
         return ""
     m = CLOSE_UP.match(str(shot.get("image_prompt") or ""))
     if m:
-        return (f"背景是虚化的{name}，只看得出大致色调和轮廓，看不清任何细节；"
+        return (f"背景是虚化的{name}（地名只是说明，不要写成招牌），只看得出大致色调和轮廓，看不清任何细节；"
                 f"本镜是{m.group(1)}，主体占满画面，不要拉成全景，背景里不要出现墙上大字、标语、告示或任何字迹")
-    return f"场景（{name}）：{look}"
+    return f"场景（{name}，地名只是说明，不要写成招牌或任何文字）：{look}"
 
 
 def mode_shots(args) -> tuple[int, int, list[str]]:
@@ -664,6 +673,9 @@ def run_jobs(jobs, workers: int) -> tuple[int, int, list[str]]:
     retries = max(0, env_int("IMAGE_TEXT_RETRIES", 2))
     rank = {"pass": 2, "near": 1, "fail": 0}
 
+    def score(v):
+        return (rank[v["status"]], -len(v.get("extra", [])))
+
     def one(job):
         label, prompt, path, *rest = job
         refs = rest[0] if rest else None
@@ -675,7 +687,7 @@ def run_jobs(jobs, workers: int) -> tuple[int, int, list[str]]:
                 img = mock_scene(prompt, label, W, H)
             else:
                 img, verdict = None, None
-                for attempt in range(1 + (retries if check and required else 0)):
+                for attempt in range(1 + (retries if check else 0)):
                     cand = cover(api_generate(prompt, refs=refs), W, H)
                     if not check:
                         img = cand
@@ -686,7 +698,7 @@ def run_jobs(jobs, workers: int) -> tuple[int, int, list[str]]:
                         break
                     v = check_text(lines, required, expected)
                     v["attempts"] = attempt + 1
-                    if img is None or rank[v["status"]] > rank[verdict["status"]]:
+                    if img is None or score(v) > score(verdict):
                         img, verdict = cand, v
                     if v["status"] != "fail":
                         break
