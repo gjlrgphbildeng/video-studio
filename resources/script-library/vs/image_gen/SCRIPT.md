@@ -15,7 +15,7 @@ version: 0.1.0
 - 工作目录：Workflow 共享 workspace（所有相对路径基于它）
 
 ## 读写
-shots 模式读取 `--portraits` 下的 `NN_角色名.png`（编号与视觉圣经角色顺序一致），作为出场角色的参考图（IMAGE_USE_PORTRAITS 关闭时不读）。
+shots 模式读取 `--portraits` 下的 `NN_角色名.png`（编号与视觉圣经角色顺序一致），作为出场角色的参考图（IMAGE_USE_PORTRAITS 关闭时不读）；镜头的 `location` 与视觉圣经 `locations[].name` 同名时，把该场景的 `look` 加进提示词；所有镜头都要求纸面、招牌、黑板上的字迹模糊不可辨认。
 写 DIR/*.png；cast 模式不覆盖用户已放置的素材
 
 ## 输出

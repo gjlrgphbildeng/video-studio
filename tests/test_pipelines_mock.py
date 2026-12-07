@@ -339,13 +339,14 @@ def _shots_workspace(ws: Path):
     (ws / "meta/visual_bible.json").write_text(json.dumps({
         "style": "写实", "negative": "无文字",
         "characters": [{"name": "周维德", "aliases": ["老周"], "appearance": "六十岁，灰色中山装"},
-                       {"name": "陆晓峰", "aliases": ["小陆"], "appearance": "二十四岁，藏青夹克"}]},
+                       {"name": "陆晓峰", "aliases": ["小陆"], "appearance": "二十四岁，藏青夹克"}],
+        "locations": [{"name": "烟纸店", "look": "木板小棚，墙上一部黑色拨盘电话"}]},
         ensure_ascii=False), encoding="utf-8")
     _Image.new("RGB", (1024, 1536), (200, 180, 160)).save(ws / "meta/portraits/01_周维德.png")  # 陆晓峰 has none
     (ws / "video/0001").mkdir(parents=True)
     (ws / "video/0001/script.json").write_text(json.dumps({"shots": [
         {"id": "s001", "image_prompt": "老周在弄堂口", "characters": ["老周"]},
-        {"id": "s002", "image_prompt": "小陆在烟纸店", "characters": ["小陆"]},
+        {"id": "s002", "image_prompt": "小陆在烟纸店", "characters": ["小陆"], "location": "烟纸店"},
         {"id": "s003", "image_prompt": "空弄堂", "characters": []}]}, ensure_ascii=False), encoding="utf-8")
 
 
@@ -379,6 +380,9 @@ def test_image_gen_seedream_sends_portrait_refs(tmp_path: Path):
     assert len(zhou["image"]) == 1 and zhou["image"][0].startswith("data:image/jpeg;base64,")
     assert "参考图依次是：周维德" in zhou["prompt"]
     assert "image" not in bodies["小陆在烟纸店"]  # no portrait on disk for 陆晓峰
+    assert "场景（烟纸店）：木板小棚，墙上一部黑色拨盘电话" in bodies["小陆在烟纸店"]["prompt"]
+    assert "场景（" not in zhou["prompt"]  # shot without a location gets no scene line
+    assert all("字迹一律模糊不可辨认" in b["prompt"] for b in bodies.values())
     assert "image" not in bodies["空弄堂"] and "参考图" not in bodies["空弄堂"]["prompt"]
 
 

@@ -461,6 +461,10 @@ def draw_study(w: int, h: int) -> Image.Image:
 
 
 # ---------------------------------------------------------------- modes
+# Image models invent wrong characters on documents, signs and blackboards; legible words belong in subtitles.
+PROP_TEXT_RULE = "画面里出现的纸张、表格、印章、招牌、公告、黑板上的字迹一律模糊不可辨认，不要写出任何可读的文字"
+
+
 def portrait_refs(bible: dict, folder: Path) -> tuple[dict[str, str], dict[str, Path]]:
     """Map every name/alias to its canonical name, and canonical names to meta/portraits/NN_name.(png|jpg)."""
     canon, refs = {}, {}
@@ -482,6 +486,8 @@ def mode_shots(args) -> tuple[int, int, list[str]]:
     for c in bible.get("characters", []):
         for n in [c["name"]] + c.get("aliases", []):
             looks[n] = f"{c['name']}：{c['appearance']}"
+    places = {str(l.get("name", "")).strip(): str(l.get("look", "")).strip()
+              for l in bible.get("locations", []) if isinstance(l, dict) and l.get("name")}
     use_refs = env("IMAGE_USE_PORTRAITS", "true").lower() not in ("0", "false", "no", "off")
     canon, portraits = portrait_refs(bible, Path(args.portraits)) if use_refs else ({}, {})
     out = Path(args.out_dir)
@@ -495,14 +501,17 @@ def mode_shots(args) -> tuple[int, int, list[str]]:
         names = [n for n in dict.fromkeys(canon[c] for c in shot.get("characters", []) if c in canon)
                  if n in portraits][:MAX_REFS]
         refs = [portraits[n] for n in names]
+        place = places.get(str(shot.get("location") or "").strip(), "")
         prompt = "。".join(p for p in [
             bible.get("style", ""),
             f"人物设定（保持一致）：{cast}" if cast else "",
             (f"参考图依次是：{'、'.join(names)}。人物的脸、发型和服装与对应参考图保持一致；"
              "参考图只决定人物外貌，构图、场景、动作和表情按下面的画面描述，不要照搬参考图的背景和姿势") if refs else "",
+            f"场景（{shot['location']}）：{place}" if place else "",
             f"画面：{shot['image_prompt']}",
             f"表情与情绪（依据配音语气）：{shot['voice_expression']}" if shot.get("voice_expression") else "",
             bible.get("negative", "画面中不要出现任何文字、字幕、水印"),
+            PROP_TEXT_RULE,
         ] if p)
         jobs.append((shot["id"], prompt, path, refs))
     return run_jobs(jobs, args.workers)
