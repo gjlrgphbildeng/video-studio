@@ -15,7 +15,7 @@ version: 0.1.0
 - 工作目录：Workflow 共享 workspace（所有相对路径基于它）
 
 ## 读写
-shots 模式读取 `--portraits` 下的 `NN_角色名.png`（编号与视觉圣经角色顺序一致），作为出场角色的参考图（IMAGE_USE_PORTRAITS 关闭时不读）；镜头的 `location` 与视觉圣经 `locations[].name` 同名时，把该场景的 `look` 加进提示词；画面文字按 IMAGE_PROP_TEXT：exact 时把 image_prompt 里「」中的文字（及 props_text）逐字写进画面、其余模糊，出图后 OCR 核对，不对重画至多 IMAGE_TEXT_RETRIES 次，仍不对则保留最接近的一张并报错；结果写入 DIR/text_check.json。blur 时一律模糊。
+shots 模式读取 `--portraits` 下的 `NN_角色名.png`（编号与视觉圣经角色顺序一致），作为出场角色的参考图（IMAGE_USE_PORTRAITS 关闭时不读）；镜头的 `location` 与视觉圣经 `locations[].name` 同名时，把该场景的 `look` 加进提示词；画面文字按 IMAGE_PROP_TEXT：exact 时把 image_prompt 里「」中的文字（及 props_text）逐字写进画面、其余模糊，出图后 OCR 核对，不对重画至多 IMAGE_TEXT_RETRIES 次，仍不对则保留最接近的一张并报错；同一处文字出现次数多于「」里写的次数（如表格栏目名重复）也算不通过；单个可读汉字也会列入 extra 供人工确认。结果写入 DIR/text_check.json。blur 时一律模糊。
 写 DIR/*.png；cast 模式不覆盖用户已放置的素材
 
 ## 输出

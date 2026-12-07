@@ -479,10 +479,22 @@ def prop_text_mode() -> str:
     return "blur" if env("IMAGE_PROP_TEXT", "exact").lower() == "blur" else "exact"
 
 
-def required_texts(shot: dict) -> list[str]:
+def _asked(shot: dict) -> list[str]:
     found = [str(x.get("text") if isinstance(x, dict) else x).strip() for x in shot.get("props_text") or []]
     found += [m.strip() for m in QUOTED.findall(str(shot.get("image_prompt", "")))]
-    return [x for x in dict.fromkeys(found) if x]
+    return [x for x in found if x]
+
+
+def required_texts(shot: dict) -> list[str]:
+    return list(dict.fromkeys(_asked(shot)))
+
+
+def expected_counts(shot: dict) -> dict[str, int]:
+    """How many times each pinned text may appear: as often as it is quoted (normally once)."""
+    counts: dict[str, int] = {}
+    for x in _asked(shot):
+        counts[x] = counts.get(x, 0) + 1
+    return counts
 
 
 def text_rule(required: list[str]) -> str:
@@ -520,7 +532,12 @@ def ocr_lines(img: Image.Image) -> list[tuple[str, float]] | None:
     return [(str(r[1]), float(r[2])) for r in (result or [])]
 
 
-def check_text(lines: list[tuple[str, float]], required: list[str]) -> dict:
+def _occurrences(lines: list[tuple[str, float]], text: str) -> int:
+    r = _norm(text)
+    return sum(_norm(t).count(r) for t, _ in lines) if r else 0
+
+
+def check_text(lines: list[tuple[str, float]], required: list[str], expected: dict[str, int] | None = None) -> dict:
     """pass: every pinned text read back exactly; near: OCR misread a few characters but digits/letters match;
     fail: something pinned is missing or different. Extra legible text is listed for a human to look at."""
     import difflib
@@ -539,14 +556,21 @@ def check_text(lines: list[tuple[str, float]], required: list[str]) -> dict:
                     best, seen = ratio, window
             digits_ok = (not _alnum(req)) or _alnum(req) in _alnum("".join(t for t, _ in lines))
             state = "near" if digits_ok and best >= (0.75 if _alnum(req) else 0.8) else "fail"
+        times = _occurrences(lines, req)
+        allowed = (expected or {}).get(req, 1)
+        if state != "fail" and times > allowed:  # e.g. the same form label printed twice
+            state, seen = "fail", f"出现 {times} 次（应 {allowed} 次）"
         items.append({"text": req, "status": state, "read": seen})
         worst = "fail" if "fail" in (worst, state) else ("near" if "near" in (worst, state) else "pass")
     def related(line: str, req: str) -> bool:
         a, b = _norm(line), _norm(req)
         return a in b or b in a or difflib.SequenceMatcher(None, a, b).ratio() >= 0.6
 
-    extra = [t for t, conf in lines if conf >= 0.8 and len(_norm(t)) >= 2
-             and not any(related(t, r) for r in required)]
+    def legible(line: str, conf: float) -> bool:
+        n = _norm(line)  # a lone big character (a painted 拆) needs higher confidence than a phrase
+        return (len(n) >= 2 and conf >= 0.8) or (len(n) == 1 and "\u4e00" <= n <= "\u9fff" and conf >= 0.9)
+
+    extra = [t for t, conf in lines if legible(t, conf) and not any(related(t, r) for r in required)]
     return {"status": worst, "items": items, "extra": extra}
 
 
@@ -599,7 +623,7 @@ def mode_shots(args) -> tuple[int, int, list[str]]:
             bible.get("negative", "画面中不要出现任何文字、字幕、水印"),
             text_rule(required),
         ] if p and p.strip().rstrip("。"))
-        jobs.append((shot["id"], prompt, path, refs, required))
+        jobs.append((shot["id"], prompt, path, refs, required, expected_counts(shot)))
     return run_jobs(jobs, args.workers)
 
 
@@ -628,6 +652,7 @@ def run_jobs(jobs, workers: int) -> tuple[int, int, list[str]]:
         label, prompt, path, *rest = job
         refs = rest[0] if rest else None
         required = rest[1] if len(rest) > 1 else []
+        expected = rest[2] if len(rest) > 2 else {}
         verdict = None
         try:
             if mock:
@@ -643,7 +668,7 @@ def run_jobs(jobs, workers: int) -> tuple[int, int, list[str]]:
                     if lines is None:  # no OCR engine: keep the picture, say it was not checked
                         img, verdict = cand, {"status": "unchecked", "items": [], "extra": []}
                         break
-                    v = check_text(lines, required)
+                    v = check_text(lines, required, expected)
                     v["attempts"] = attempt + 1
                     if img is None or rank[v["status"]] > rank[verdict["status"]]:
                         img, verdict = cand, v

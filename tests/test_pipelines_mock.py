@@ -522,3 +522,23 @@ def test_image_gen_stops_for_a_human_when_text_never_matches(tmp_path: Path):
     assert "文字自检未通过" in proc.stdout and "「宝德里 1963」识别为「宝德里1964」" in proc.stdout
     assert (tmp_path / "img/s033.png").is_file()  # closest picture kept for the human to judge
     assert json.loads((tmp_path / "img/text_check.json").read_text(encoding="utf-8"))["s033"]["status"] == "fail"
+
+
+def test_text_check_catches_duplicated_labels_and_lone_characters():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("image_gen_mod", LIB / "image_gen/image_gen.py")
+    mod = importlib.util.module_from_spec(spec)
+    argv, sys.argv = sys.argv, ["image_gen"]
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.argv = argv
+    lines = [("住户变动登记", 0.95), ("变动原因", 0.9), ("签字人", 0.9), ("变动原因", 0.9), ("签字人", 0.9), ("拆", 0.97)]
+    v = mod.check_text(lines, ["住户变动登记", "变动原因", "签字人"])
+    assert v["status"] == "fail"
+    assert [i["status"] for i in v["items"]] == ["pass", "fail", "fail"]
+    assert v["items"][1]["read"] == "出现 2 次（应 1 次）"
+    assert v["extra"] == ["拆"]  # a lone painted character is reported for review
+    shot = {"image_prompt": "账页上画了两个「正」字：「正」"}
+    assert mod.expected_counts(shot) == {"正": 2}
+    assert mod.check_text([("正", 0.9), ("正", 0.9)], ["正"], mod.expected_counts(shot))["status"] == "pass"
