@@ -1,3 +1,5 @@
 # 外部 Python 依赖（桌面版不会自动安装）：py -m pip install -r requirements.txt
 Pillow>=10.0
 edge-tts>=6.1
+# 画面文字自检（IMAGE_PROP_TEXT=exact），装在 MEDIA_PYTHON 里
+rapidocr_onnxruntime>=1.2

@@ -409,3 +409,116 @@ def test_image_gen_portraits_can_be_switched_off(tmp_path: Path):
     finally:
         srv.shutdown()
     assert all("image" not in json.loads(r["body"]) for r in seen)
+
+
+def _text_image_b64(text: str) -> str:
+    from io import BytesIO
+    from PIL import Image as _Image, ImageDraw as _Draw, ImageFont as _Font
+    font_path = next((p for p in [
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+        "C:/Windows/Fonts/msyh.ttc", "/System/Library/Fonts/PingFang.ttc"] if Path(p).is_file()), None)
+    if font_path is None:
+        pytest.skip("no CJK font for the OCR test")
+    img = _Image.new("RGB", (1280, 720), (150, 155, 160))
+    d = _Draw.Draw(img)
+    d.rectangle((300, 260, 980, 420), fill=(245, 245, 240))
+    d.text((340, 290), text, font=_Font.truetype(font_path, 96), fill=(20, 20, 20))
+    buf = BytesIO()
+    img.save(buf, "PNG")
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def test_image_gen_pins_text_and_redraws_until_ocr_matches(tmp_path: Path):
+    """IMAGE_PROP_TEXT=exact: 「」 text is pinned in the prompt, OCR finds the wrong number on the first
+    picture, the shot is redrawn, and the report records two attempts."""
+    pytest.importorskip("rapidocr_onnxruntime")
+    import http.server
+    import threading
+    pictures = [_text_image_b64("宝德里 1964"), _text_image_b64("宝德里 1963")]
+    seen = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            seen.append(body)
+            out = json.dumps({"data": [{"b64_json": pictures[min(len(seen), 2) - 1]}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        (tmp_path / "meta").mkdir()
+        (tmp_path / "meta/visual_bible.json").write_text(json.dumps({"style": "写实。", "characters": []},
+                                                                    ensure_ascii=False), encoding="utf-8")
+        (tmp_path / "video/0001").mkdir(parents=True)
+        (tmp_path / "video/0001/script.json").write_text(json.dumps({"shots": [
+            {"id": "s033", "image_prompt": "特写，租金簿蓝布书脊上印着「宝德里 1963」", "characters": []}]},
+            ensure_ascii=False), encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if k.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
+        env.update({"NO_PROXY": "127.0.0.1,localhost", "VIDEO_WIDTH": "1280", "VIDEO_HEIGHT": "720",
+                    "IMAGE_API_KEY": "k", "IMAGE_PROVIDER": "seedream", "IMAGE_MODEL": "seedream-test",
+                    "IMAGE_API_BASE": f"http://127.0.0.1:{srv.server_port}/api/v3"})
+        env.pop("VS_MOCK", None)
+        proc = subprocess.run([sys.executable, "-I", str(LIB / "image_gen/image_gen.py"), "--mode", "shots",
+                               "--script", "video/0001/script.json", "--bible", "meta/visual_bible.json",
+                               "--out-dir", "video/0001/images"], cwd=tmp_path, env=env,
+                              capture_output=True, text=True, timeout=300)
+    finally:
+        srv.shutdown()
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert len(seen) == 2  # first picture said 1964, so it was redrawn once
+    prompt = seen[0]["prompt"]
+    assert "画面中必须清晰可读的文字只有：「宝德里 1963」" in prompt and "。。" not in prompt
+    report = json.loads((tmp_path / "video/0001/images/text_check.json").read_text(encoding="utf-8"))
+    assert report["s033"]["status"] == "pass" and report["s033"]["attempts"] == 2
+    assert "文字自检：通过 1" in proc.stdout
+
+
+def test_image_gen_stops_for_a_human_when_text_never_matches(tmp_path: Path):
+    pytest.importorskip("rapidocr_onnxruntime")
+    import http.server
+    import threading
+    wrong = _text_image_b64("宝德里 1964")
+    calls = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            calls.append(1)
+            out = json.dumps({"data": [{"b64_json": wrong}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        (tmp_path / "meta").mkdir()
+        (tmp_path / "meta/visual_bible.json").write_text('{"characters": []}', encoding="utf-8")
+        (tmp_path / "s.json").write_text(json.dumps({"shots": [
+            {"id": "s033", "image_prompt": "书脊印着「宝德里 1963」"}]}, ensure_ascii=False), encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if k.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
+        env.update({"NO_PROXY": "127.0.0.1", "VIDEO_WIDTH": "1280", "VIDEO_HEIGHT": "720", "IMAGE_API_KEY": "k",
+                    "IMAGE_PROVIDER": "seedream", "IMAGE_MODEL": "m", "IMAGE_TEXT_RETRIES": "1",
+                    "IMAGE_API_BASE": f"http://127.0.0.1:{srv.server_port}/api/v3"})
+        env.pop("VS_MOCK", None)
+        proc = subprocess.run([sys.executable, "-I", str(LIB / "image_gen/image_gen.py"), "--mode", "shots",
+                               "--script", "s.json", "--bible", "meta/visual_bible.json", "--out-dir", "img"],
+                              cwd=tmp_path, env=env, capture_output=True, text=True, timeout=300)
+    finally:
+        srv.shutdown()
+    assert proc.returncode == 1 and len(calls) == 2  # 1 + IMAGE_TEXT_RETRIES
+    assert "文字自检未通过" in proc.stdout and "「宝德里 1963」识别为「宝德里1964」" in proc.stdout
+    assert (tmp_path / "img/s033.png").is_file()  # closest picture kept for the human to judge
+    assert json.loads((tmp_path / "img/text_check.json").read_text(encoding="utf-8"))["s033"]["status"] == "fail"

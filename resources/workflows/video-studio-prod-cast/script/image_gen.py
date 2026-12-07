@@ -25,8 +25,10 @@ import io
 import json
 import math
 import os
+import re
 import sys
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -461,8 +463,91 @@ def draw_study(w: int, h: int) -> Image.Image:
 
 
 # ---------------------------------------------------------------- modes
-# Image models invent wrong characters on documents, signs and blackboards; legible words belong in subtitles.
-PROP_TEXT_RULE = "画面里出现的纸张、表格、印章、招牌、公告、黑板上的字迹一律模糊不可辨认，不要写出任何可读的文字"
+# ---------------------------------------------------------------- on-screen text
+# Image models invent wrong characters on documents, signs and blackboards. Two modes (IMAGE_PROP_TEXT):
+#   exact (default): text the shot needs is pinned word for word (「…」 in image_prompt or shot.props_text),
+#                    everything else must be unreadable; each picture is OCR-checked and redrawn when wrong.
+#   blur:            all writing unreadable, no OCR.
+BLUR_RULE = "画面里出现的纸张、表格、印章、招牌、公告、黑板上的字迹一律模糊不可辨认，不要写出任何可读的文字"
+QUOTED = re.compile(r"[「“]([^」”]{1,40})[」”]")
+TEXT_REPORT: dict[str, dict] = {}
+_OCR_LOCK = threading.Lock()
+_OCR = {}
+
+
+def prop_text_mode() -> str:
+    return "blur" if env("IMAGE_PROP_TEXT", "exact").lower() == "blur" else "exact"
+
+
+def required_texts(shot: dict) -> list[str]:
+    found = [str(x.get("text") if isinstance(x, dict) else x).strip() for x in shot.get("props_text") or []]
+    found += [m.strip() for m in QUOTED.findall(str(shot.get("image_prompt", "")))]
+    return [x for x in dict.fromkeys(found) if x]
+
+
+def text_rule(required: list[str]) -> str:
+    if prop_text_mode() == "blur" or not required:
+        return BLUR_RULE
+    pinned = "、".join(f"「{x}」" for x in required)
+    return (f"画面中必须清晰可读的文字只有：{pinned}。逐字照写，字形端正清楚，不得增字、漏字、改字或换成别的字；"
+            "除此之外，纸张、表格、印章、招牌、公告、黑板上的其他字迹一律模糊不可辨认")
+
+
+def _norm(s: str) -> str:
+    s = "".join(chr(ord(c) - 0xFEE0) if "０" <= c <= "９" or "Ａ" <= c <= "ｚ" else c for c in s)
+    return re.sub(r"[\s，。、·:：;；,.\-—_~'\"“”‘’「」《》()（）]", "", s).upper()
+
+
+def _alnum(s: str) -> str:
+    return re.sub(r"[^0-9A-Z]", "", _norm(s))
+
+
+def ocr_lines(img: Image.Image) -> list[tuple[str, float]] | None:
+    """Text found in the picture, or None when no OCR engine is installed (pip install rapidocr_onnxruntime)."""
+    with _OCR_LOCK:
+        if "engine" not in _OCR:
+            try:
+                from rapidocr_onnxruntime import RapidOCR  # type: ignore
+                _OCR["engine"] = RapidOCR()
+            except Exception:
+                _OCR["engine"] = None
+        engine = _OCR["engine"]
+        if engine is None:
+            return None
+        buf = io.BytesIO()
+        img.convert("RGB").save(buf, "PNG")
+        result, _ = engine(buf.getvalue())
+    return [(str(r[1]), float(r[2])) for r in (result or [])]
+
+
+def check_text(lines: list[tuple[str, float]], required: list[str]) -> dict:
+    """pass: every pinned text read back exactly; near: OCR misread a few characters but digits/letters match;
+    fail: something pinned is missing or different. Extra legible text is listed for a human to look at."""
+    import difflib
+    whole = _norm("".join(t for t, _ in lines))
+    items, worst = [], "pass"
+    for req in required:
+        r = _norm(req)
+        if r and r in whole:
+            state, seen = "pass", req
+        else:
+            best, seen = 0.0, ""
+            for i in range(max(1, len(whole) - len(r) + 1)):
+                window = whole[i:i + len(r)]
+                ratio = difflib.SequenceMatcher(None, r, window).ratio()
+                if ratio > best:
+                    best, seen = ratio, window
+            digits_ok = (not _alnum(req)) or _alnum(req) in _alnum("".join(t for t, _ in lines))
+            state = "near" if digits_ok and best >= (0.75 if _alnum(req) else 0.8) else "fail"
+        items.append({"text": req, "status": state, "read": seen})
+        worst = "fail" if "fail" in (worst, state) else ("near" if "near" in (worst, state) else "pass")
+    def related(line: str, req: str) -> bool:
+        a, b = _norm(line), _norm(req)
+        return a in b or b in a or difflib.SequenceMatcher(None, a, b).ratio() >= 0.6
+
+    extra = [t for t, conf in lines if conf >= 0.8 and len(_norm(t)) >= 2
+             and not any(related(t, r) for r in required)]
+    return {"status": worst, "items": items, "extra": extra}
 
 
 def portrait_refs(bible: dict, folder: Path) -> tuple[dict[str, str], dict[str, Path]]:
@@ -502,7 +587,8 @@ def mode_shots(args) -> tuple[int, int, list[str]]:
                  if n in portraits][:MAX_REFS]
         refs = [portraits[n] for n in names]
         place = places.get(str(shot.get("location") or "").strip(), "")
-        prompt = "。".join(p for p in [
+        required = required_texts(shot)
+        prompt = "。".join(p.strip().rstrip("。") for p in [
             bible.get("style", ""),
             f"人物设定（保持一致）：{cast}" if cast else "",
             (f"参考图依次是：{'、'.join(names)}。人物的脸、发型和服装与对应参考图保持一致；"
@@ -511,9 +597,9 @@ def mode_shots(args) -> tuple[int, int, list[str]]:
             f"画面：{shot['image_prompt']}",
             f"表情与情绪（依据配音语气）：{shot['voice_expression']}" if shot.get("voice_expression") else "",
             bible.get("negative", "画面中不要出现任何文字、字幕、水印"),
-            PROP_TEXT_RULE,
-        ] if p)
-        jobs.append((shot["id"], prompt, path, refs))
+            text_rule(required),
+        ] if p and p.strip().rstrip("。"))
+        jobs.append((shot["id"], prompt, path, refs, required))
     return run_jobs(jobs, args.workers)
 
 
@@ -534,14 +620,44 @@ def run_jobs(jobs, workers: int) -> tuple[int, int, list[str]]:
     failures: list[str] = []
     mock = env_bool("VS_MOCK")
 
+    check = not mock and prop_text_mode() == "exact"
+    retries = max(0, env_int("IMAGE_TEXT_RETRIES", 2))
+    rank = {"pass": 2, "near": 1, "fail": 0}
+
     def one(job):
         label, prompt, path, *rest = job
         refs = rest[0] if rest else None
+        required = rest[1] if len(rest) > 1 else []
+        verdict = None
         try:
-            img = mock_scene(prompt, label, W, H) if mock else cover(api_generate(prompt, refs=refs), W, H)
+            if mock:
+                img = mock_scene(prompt, label, W, H)
+            else:
+                img, verdict = None, None
+                for attempt in range(1 + (retries if check and required else 0)):
+                    cand = cover(api_generate(prompt, refs=refs), W, H)
+                    if not check:
+                        img = cand
+                        break
+                    lines = ocr_lines(cand)
+                    if lines is None:  # no OCR engine: keep the picture, say it was not checked
+                        img, verdict = cand, {"status": "unchecked", "items": [], "extra": []}
+                        break
+                    v = check_text(lines, required)
+                    v["attempts"] = attempt + 1
+                    if img is None or rank[v["status"]] > rank[verdict["status"]]:
+                        img, verdict = cand, v
+                    if v["status"] != "fail":
+                        break
+                if verdict is not None:
+                    TEXT_REPORT[label] = {"required": required, **verdict}
             tmp = path.with_suffix(".part.png")
             img.convert("RGB").save(tmp)
             tmp.replace(path)
+            if verdict is not None and verdict["status"] == "fail":
+                bad = "；".join(f"「{i['text']}」识别为「{i['read']}」" for i in verdict["items"] if i["status"] == "fail")
+                failures.append(f"{label}: 文字自检未通过（已重画 {verdict['attempts'] - 1} 次，保留最接近的一张）：{bad}。"
+                                f"确认可用就直接重试本节点；不可用就删掉 {path.name} 再重试")
         except Exception as exc:
             failures.append(f"{label}: {exc}")
 
@@ -649,12 +765,27 @@ def main() -> int:
     fn = {"shots": mode_shots, "portraits": mode_portraits, "cast": mode_cast,
           "expression-sheet": mode_expression_sheet}[args.mode]
     made, kept, failures = fn(args)
+    text_note = ""
+    if TEXT_REPORT:
+        report_path = Path(args.out_dir) / "text_check.json"
+        try:
+            merged = json.loads(report_path.read_text(encoding="utf-8")) if report_path.is_file() else {}
+        except ValueError:
+            merged = {}
+        merged.update(TEXT_REPORT)
+        report_path.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+        count = {s: sum(1 for v in TEXT_REPORT.values() if v["status"] == s) for s in ("pass", "near", "fail", "unchecked")}
+        extra = sum(1 for v in TEXT_REPORT.values() if v.get("extra"))
+        text_note = (f"；文字自检：通过 {count['pass']}，疑似（OCR 没读全，请人工看一眼）{count['near']}，"
+                     f"未通过 {count['fail']}，未自检 {count['unchecked']}，含多余可读文字 {extra} 张 → {report_path}")
+        if count["unchecked"]:
+            text_note += "（未安装 rapidocr_onnxruntime，未能自检）"
     if failures:
-        print(f"<script_out>图片失败 {len(failures)} 张（成功的已保存，重试只补缺）：{failures[0]}</script_out>")
+        print(f"<script_out>图片失败 {len(failures)} 张（成功的已保存，重试只补缺）：{failures[0]}{text_note}</script_out>")
         print("\n".join(failures), file=sys.stderr)
         return 1
     extra = f"，保留用户已有素材 {kept} 张" if kept else ""
-    print(f"<script_out>{args.mode} 图片完成：新生成 {made} 张{extra} → {args.out_dir}</script_out>")
+    print(f"<script_out>{args.mode} 图片完成：新生成 {made} 张{extra} → {args.out_dir}{text_note}</script_out>")
     return 0
 
 
