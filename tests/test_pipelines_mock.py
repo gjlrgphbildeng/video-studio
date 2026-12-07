@@ -374,6 +374,8 @@ def test_image_gen_seedream_sends_portrait_refs(tmp_path: Path):
     bodies = {json.loads(r["body"])["prompt"].split("画面：")[1].split("。")[0]: json.loads(r["body"]) for r in seen}
     zhou = bodies["老周在弄堂口"]
     assert zhou["model"] == "seedream-test" and zhou["watermark"] is False and zhou["size"] == "1536x1024"
+    # Seedream 5.5 answers HTTP 400 to sequential_image_generation, so it must never be sent
+    assert all("sequential_image_generation" not in b for b in bodies.values())
     assert len(zhou["image"]) == 1 and zhou["image"][0].startswith("data:image/jpeg;base64,")
     assert "参考图依次是：周维德" in zhou["prompt"]
     assert "image" not in bodies["小陆在烟纸店"]  # no portrait on disk for 陆晓峰

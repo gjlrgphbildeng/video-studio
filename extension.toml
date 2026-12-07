@@ -1,7 +1,7 @@
 [extension]
 id = "video-studio"
 name = "Video Studio"
-version = "0.1.7"
+version = "0.1.8"
 api_version = "1"
 description = "Novel-to-long-video and 'Old Professor & Parrot' explainer workflows for DeterminFlow."
 dependencies = []

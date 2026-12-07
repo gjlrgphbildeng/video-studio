@@ -136,7 +136,7 @@ def _post(req: urllib.request.Request) -> dict:
         with urllib.request.urlopen(req, timeout=300) as resp:
             return json.loads(resp.read())
     except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", "replace")[:300]
+        body = exc.read().decode("utf-8", "replace")[:800]
         err = RuntimeError(f"HTTP {exc.code}：{body}")
         err.retryable = exc.code == 429 or exc.code >= 500  # type: ignore[attr-defined]
         raise err from None
@@ -177,8 +177,10 @@ def api_generate(prompt: str, size: str | None = None, refs: list[Path] | None =
             base = SEEDREAM_BASE
         if model.startswith(("gpt-image", "dall-e")):
             raise RuntimeError("IMAGE_PROVIDER=seedream 时，请在 IMAGE_MODEL 填 BytePlus 控制台里的 Seedream 模型 ID")
+        # Only parameters every Seedream version accepts: 5.5 rejects sequential_image_generation,
+        # and single-image output is already the default.
         payload = {"model": model, "prompt": prompt[:3800], "size": size, "response_format": "b64_json",
-                   "watermark": False, "sequential_image_generation": "disabled"}
+                   "watermark": False}
         if refs:
             payload["image"] = ["data:image/jpeg;base64," + base64.b64encode(ref_jpeg(p)).decode() for p in refs]
         make = lambda: _json_request(f"{base}/images/generations", key, payload)  # noqa: E731
