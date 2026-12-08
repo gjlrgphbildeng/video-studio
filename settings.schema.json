@@ -127,10 +127,16 @@
       "type": "string",
       "enum": [
         "none",
-        "generic-async"
+        "generic-async",
+        "runninghub"
       ],
       "default": "none",
-      "description": "关键镜头视频生成：none = 全部用静帧运镜；generic-async = 通过下方模板对接任意'提交任务-轮询结果'式视频接口。"
+      "description": "关键镜头视频生成：none = 全部用静帧运镜；generic-async = 通过下方模板对接任意'提交任务-轮询结果'式视频接口；runninghub = RunningHub 标准模型 API（自动上传首帧、提交、查询，下方地址/模板/字段路径可留默认）。"
+    },
+    "VIDEO_API_BASE": {
+      "type": "string",
+      "default": "",
+      "description": "runninghub 专用：平台地址，留空 = https://www.runninghub.cn；国际站账号填 https://www.runninghub.ai。"
     },
     "VIDEO_SUBMIT_URL": {
       "type": "string",
@@ -152,12 +158,12 @@
       "type": "string",
       "format": "multiline",
       "default": "{\"model\": \"{{model}}\", \"prompt\": \"{{prompt}}\", \"image\": \"{{image_data_url}}\", \"duration\": {{duration}}}",
-      "description": "提交请求体 JSON 模板。可用占位符：{{model}} {{prompt}} {{image_data_url}} {{image_b64}} {{duration}} {{width}} {{height}}。请按所用平台的文档调整字段名。"
+      "description": "提交请求体 JSON 模板。可用占位符：{{model}} {{prompt}} {{image_data_url}} {{image_b64}} {{duration}} {{width}} {{height}} {{image_url}}（配合上传地址时为首帧的网址）。请按所用平台的文档调整字段名。"
     },
     "VIDEO_MODEL": {
       "type": "string",
       "default": "",
-      "description": "视频模型名，填入模板的 {{model}}。"
+      "description": "视频模型名，填入模板的 {{model}}。runninghub 下是接口路径里的模型段，留空 = seedance-v1.5-pro（即 /openapi/v2/seedance-v1.5-pro/image-to-video）。"
     },
     "VIDEO_ID_PATH": {
       "type": "string",

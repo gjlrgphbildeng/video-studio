@@ -6,6 +6,13 @@ VIDEO_PROVIDER=generic-async  -> for each motion shot:
     POST VIDEO_SUBMIT_URL with VIDEO_REQUEST_TEMPLATE  -> task id at VIDEO_ID_PATH
     GET  VIDEO_STATUS_URL (with {task_id})             -> poll VIDEO_STATUS_PATH
     on a VIDEO_DONE_VALUES status download VIDEO_RESULT_PATH -> clips/{shot}.mp4
+  Optional: VIDEO_UPLOAD_URL uploads the first frame (multipart "file") and puts the URL
+  found at VIDEO_UPLOAD_URL_PATH into {{image_url}}; VIDEO_STATUS_BODY makes the status
+  poll a POST with that JSON (with {task_id}) instead of a GET.
+VIDEO_PROVIDER=runninghub     -> generic-async preset for RunningHub's standard model API
+    (VIDEO_API_BASE, default https://www.runninghub.cn; VIDEO_MODEL, default
+    seedance-v1.5-pro -> POST /openapi/v2/{model}/image-to-video, poll /openapi/v2/query).
+    Any VIDEO_* setting given explicitly overrides the preset.
 
 Cost safety: the task id of every submitted shot is stored in clips/state.json
 BEFORE polling, so a node retry resumes polling instead of paying again.
@@ -23,12 +30,53 @@ import json
 import os
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 
+PRESET: dict[str, str] = {}
+RUNNINGHUB = {
+    "VIDEO_API_BASE": "https://www.runninghub.cn",
+    "VIDEO_MODEL": "seedance-v1.5-pro",
+    "VIDEO_SUBMIT_URL": "{base}/openapi/v2/{model}/image-to-video",
+    "VIDEO_STATUS_URL": "{base}/openapi/v2/query",
+    "VIDEO_STATUS_BODY": '{"taskId": "{task_id}"}',
+    "VIDEO_UPLOAD_URL": "{base}/openapi/v2/media/upload/binary",
+    "VIDEO_UPLOAD_URL_PATH": "data.download_url",
+    "VIDEO_ID_PATH": "taskId",
+    "VIDEO_STATUS_PATH": "status",
+    "VIDEO_DONE_VALUES": "SUCCESS",
+    "VIDEO_FAIL_VALUES": "FAILED,CANCEL,CANCELLED",
+    "VIDEO_RESULT_PATH": "results.0.url",
+    "VIDEO_ERROR_PATH": "errorMessage",
+    "VIDEO_COST_PATH": "usage.consumeMoney",
+    "VIDEO_REQUEST_TEMPLATE": '{"prompt": "{{prompt}}", "firstImageUrl": "{{image_url}}", "aspectRatio": "16:9", '
+                              '"duration": "{{duration}}", "resolution": "720p", "generateAudio": "false", '
+                              '"cameraFixed": "false"}',
+}
+
+
+# Values the settings form fills in by default for the generic provider: under a preset
+# they mean "not set", so the preset's value applies instead.
+GENERIC_DEFAULTS = {
+    "VIDEO_REQUEST_TEMPLATE": '{"model": "{{model}}", "prompt": "{{prompt}}", "image": "{{image_data_url}}", "duration": {{duration}}}',
+    "VIDEO_ID_PATH": "id",
+    "VIDEO_STATUS_PATH": "status",
+    "VIDEO_DONE_VALUES": "succeeded,success,completed,succeed,SUCCEEDED,SUCCESS",
+    "VIDEO_FAIL_VALUES": "failed,error,cancelled,FAILED,ERROR",
+    "VIDEO_RESULT_PATH": "video_url",
+}
+
+
 def env(name: str, default: str = "") -> str:
-    return (os.environ.get(name) or default).strip()
+    val = (os.environ.get(name) or "").strip()
+    if PRESET.get(name) and (not val or val == GENERIC_DEFAULTS.get(name)):
+        val = PRESET[name]
+    val = val or default
+    if PRESET and name.endswith("_URL") and "{" in val:
+        val = val.replace("{base}", env("VIDEO_API_BASE").rstrip("/")).replace("{model}", env("VIDEO_MODEL").strip("/"))
+    return val.strip()
 
 
 def env_int(name: str, default: int) -> int:
@@ -58,8 +106,29 @@ def http_json(url: str, body: dict | None = None) -> dict:
         headers["Authorization"] = f"Bearer {env('VIDEO_API_KEY')}"
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, headers=headers, method="POST" if data else "GET")
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        return json.loads(resp.read())
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            return json.loads(resp.read())
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"HTTP {exc.code}: {exc.read()[:300].decode('utf-8', 'replace')}") from None
+
+
+def upload(raw: bytes, mime: str) -> str:
+    """Multipart-upload the first frame; returns the URL the API reports for it."""
+    boundary = "----vs" + os.urandom(8).hex()
+    ext = "jpg" if mime == "image/jpeg" else "png"
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"frame.{ext}\"\r\n"
+            f"Content-Type: {mime}\r\n\r\n").encode() + raw + f"\r\n--{boundary}--\r\n".encode()
+    headers = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
+    if env("VIDEO_API_KEY"):
+        headers["Authorization"] = f"Bearer {env('VIDEO_API_KEY')}"
+    req = urllib.request.Request(env("VIDEO_UPLOAD_URL"), data=body, headers=headers, method="POST")
+    with urllib.request.urlopen(req, timeout=300) as resp:
+        data = json.loads(resp.read())
+    url = dig(data, env("VIDEO_UPLOAD_URL_PATH", "url"))
+    if not url:
+        raise RuntimeError(f"上传首帧失败：{str(data)[:200]}")
+    return str(url)
 
 
 def first_frame(image: Path) -> tuple[bytes, str]:
@@ -102,7 +171,9 @@ def main() -> int:
     if provider in ("", "none") or env("VS_MOCK").lower() in ("1", "true", "yes", "on"):
         print("<script_out>未启用视频生成（VIDEO_PROVIDER=none 或演示模式），全部镜头使用静帧运镜</script_out>")
         return 0
-    if provider != "generic-async" or not env("VIDEO_SUBMIT_URL") or not env("VIDEO_STATUS_URL"):
+    if provider == "runninghub":
+        PRESET.update(RUNNINGHUB)
+    if provider not in ("generic-async", "runninghub") or not env("VIDEO_SUBMIT_URL") or not env("VIDEO_STATUS_URL"):
         print("<script_out>视频接口配置不完整（VIDEO_SUBMIT_URL / VIDEO_STATUS_URL），跳过</script_out>")
         return 1 if args.strict else 0
 
@@ -129,20 +200,22 @@ def main() -> int:
         image = Path(args.images_dir) / f"{sid}.png"
         raw, mime = first_frame(image)
         b64 = base64.b64encode(raw).decode() if raw else ""
-        body = render_template({
-            "model": env("VIDEO_MODEL"),
-            "prompt": shot.get("motion_prompt") or shot["image_prompt"],
-            "image_b64": b64,
-            "image_data_url": f"data:{mime};base64,{b64}" if b64 else "",
-            "duration": args.duration,
-            "width": env_int("VIDEO_WIDTH", 1920),
-            "height": env_int("VIDEO_HEIGHT", 1080),
-        })
         try:
+            image_url = upload(raw, mime) if raw and env("VIDEO_UPLOAD_URL") else ""
+            body = render_template({
+                "model": env("VIDEO_MODEL"),
+                "prompt": shot.get("motion_prompt") or shot["image_prompt"],
+                "image_b64": b64,
+                "image_data_url": f"data:{mime};base64,{b64}" if b64 else "",
+                "image_url": image_url,
+                "duration": args.duration,
+                "width": env_int("VIDEO_WIDTH", 1920),
+                "height": env_int("VIDEO_HEIGHT", 1080),
+            })
             resp = http_json(env("VIDEO_SUBMIT_URL"), body)
             task_id = dig(resp, env("VIDEO_ID_PATH", "id"))
             if not task_id:
-                raise RuntimeError(f"响应中找不到任务 ID：{str(resp)[:200]}")
+                raise RuntimeError(f"响应中找不到任务 ID：{str(resp)[:300]}")
             state[sid] = {"task_id": str(task_id), "submitted_at": time.time()}
         except Exception as exc:
             state[sid] = {"error": str(exc)}
@@ -158,20 +231,26 @@ def main() -> int:
             ok += clip.exists()
             continue
         url = env("VIDEO_STATUS_URL").replace("{task_id}", info["task_id"])
+        status_body = env("VIDEO_STATUS_BODY")
+        status_body = json.loads(status_body.replace("{task_id}", info["task_id"])) if status_body else None
         deadline = info.get("submitted_at", time.time()) + max_wait
         while True:
             try:
-                resp = http_json(url)
+                resp = http_json(url, status_body)
                 status = str(dig(resp, env("VIDEO_STATUS_PATH", "status")))
                 if status in done_values:
                     video_url = dig(resp, env("VIDEO_RESULT_PATH", "video_url"))
+                    if env("VIDEO_COST_PATH"):
+                        info["cost"] = dig(resp, env("VIDEO_COST_PATH"))
+                        save_state()
                     with urllib.request.urlopen(video_url, timeout=600) as r:
                         clip.with_suffix(".part.mp4").write_bytes(r.read())
                     clip.with_suffix(".part.mp4").replace(clip)
                     ok += 1
                     break
                 if status in fail_values:
-                    raise RuntimeError(f"任务失败：{status}")
+                    why = dig(resp, env("VIDEO_ERROR_PATH")) if env("VIDEO_ERROR_PATH") else ""
+                    raise RuntimeError(f"任务失败：{status} {why or ''}".strip())
             except Exception as exc:
                 if "任务失败" in str(exc):
                     failed.append(f"{sid}: {exc}")

@@ -642,3 +642,78 @@ def test_render_plays_short_clip_once_then_holds_last_frame(tmp_path: Path):
                             "-vf", "scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                            capture_output=True, check=True).stdout
     assert frame[1] > 80 and frame[0] < 80
+
+
+def test_video_gen_runninghub_preset(tmp_path: Path):
+    """RunningHub: upload first frame, submit to /openapi/v2/{model}/image-to-video,
+    poll POST /openapi/v2/query until SUCCESS, download results[0].url."""
+    import http.server
+    import threading
+
+    clip_bytes = b"\x00\x00\x00\x18ftypmp42fake-clip"
+    seen: dict = {"polls": 0}
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, obj, raw=None):
+            data = raw if raw is not None else json.dumps(obj).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            self._send(None, clip_bytes)
+
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            seen.setdefault("auth", self.headers.get("Authorization"))
+            if self.path == "/openapi/v2/media/upload/binary":
+                seen["upload_ct"] = self.headers["Content-Type"]
+                seen["upload_jpeg"] = b"\xff\xd8" in body
+                self._send({"code": 200, "data": {"download_url": f"http://127.0.0.1:{port}/in/frame.jpg"}})
+            elif self.path == "/openapi/v2/seedance-v1.5-pro/image-to-video":
+                seen["submit"] = json.loads(body)
+                self._send({"taskId": "t-1", "status": "RUNNING"})
+            elif self.path == "/openapi/v2/query":
+                seen["polls"] += 1
+                assert json.loads(body) == {"taskId": "t-1"}
+                if seen["polls"] < 2:
+                    self._send({"taskId": "t-1", "status": "RUNNING"})
+                else:
+                    self._send({"taskId": "t-1", "status": "SUCCESS", "usage": {"consumeMoney": "0.5"},
+                                "results": [{"url": f"http://127.0.0.1:{port}/out/clip.mp4", "outputType": "mp4"}]})
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        from PIL import Image
+        (tmp_path / "images").mkdir()
+        Image.new("RGB", (640, 360), (90, 100, 110)).save(tmp_path / "images/s001.png")
+        (tmp_path / "script.json").write_text(json.dumps({"shots": [
+            {"id": "s001", "image_prompt": "x", "motion": True, "motion_prompt": "车动了",
+             "lines": [{"speaker": "narrator", "text": "x"}]}]}, ensure_ascii=False), encoding="utf-8")
+        env = {**os.environ, "VS_MOCK": "false", "VIDEO_PROVIDER": "runninghub", "VIDEO_API_KEY": "k",
+               "VIDEO_API_BASE": f"http://127.0.0.1:{port}", "VIDEO_POLL_SECONDS": "0",
+               "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1",
+               # the settings form's generic defaults must not override the preset
+               "VIDEO_ID_PATH": "id", "VIDEO_RESULT_PATH": "video_url", "VIDEO_SUBMIT_URL": "",
+               "VIDEO_DONE_VALUES": "succeeded,success,completed,succeed,SUCCEEDED,SUCCESS",
+               "VIDEO_REQUEST_TEMPLATE": '{"model": "{{model}}", "prompt": "{{prompt}}", '
+                                         '"image": "{{image_data_url}}", "duration": {{duration}}}'}
+        proc = subprocess.run([sys.executable, "-I", str(LIB / "video_gen/video_gen.py"), "--script", "script.json",
+                               "--images-dir", "images", "--out-dir", "clips", "--strict"],
+                              cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60)
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+    finally:
+        srv.shutdown()
+    assert (tmp_path / "clips/s001.mp4").read_bytes() == clip_bytes
+    assert seen["auth"] == "Bearer k" and seen["upload_jpeg"]
+    assert seen["submit"] == {"prompt": "车动了", "firstImageUrl": f"http://127.0.0.1:{port}/in/frame.jpg",
+                              "aspectRatio": "16:9", "duration": "5", "resolution": "720p",
+                              "generateAudio": "false", "cameraFixed": "false"}
+    state = json.loads((tmp_path / "clips/state.json").read_text(encoding="utf-8"))
+    assert state["s001"]["cost"] == "0.5"
