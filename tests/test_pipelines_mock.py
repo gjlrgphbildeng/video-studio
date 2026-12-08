@@ -612,3 +612,33 @@ def test_image_gen_redraws_stray_chinese_even_without_pinned_text(tmp_path: Path
     assert len(seen) == 2
     report = json.loads((tmp_path / "video/0001/images/text_check.json").read_text(encoding="utf-8"))
     assert report["s038"]["status"] == "pass" and report["s038"]["attempts"] == 2
+
+
+def test_render_plays_short_clip_once_then_holds_last_frame(tmp_path: Path):
+    """A generated clip shorter than its shot is not looped: it plays once, then its
+    last frame continues as a still until the shot's voice-over ends."""
+    ws = tmp_path
+    d = ws / "video/0001"
+    for sub in ("audio", "images", "clips"):
+        (d / sub).mkdir(parents=True)
+    from PIL import Image
+    Image.new("RGB", (640, 360), (90, 100, 110)).save(d / "images/s001.png")
+    ff = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i"]
+    subprocess.run(ff + ["sine=f=300:d=4", "-c:a", "libmp3lame", str(d / "audio/s001_00.mp3")], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-filter_complex",
+                    "color=c=red:s=320x180:r=15:d=0.75[a];color=c=green:s=320x180:r=15:d=0.75[b];[a][b]concat=n=2:v=1",
+                    "-pix_fmt", "yuv420p", str(d / "clips/s001.mp4")], check=True)
+    (d / "audio/timings.json").write_text(json.dumps(
+        {"s001_00": {"file": "video/0001/audio/s001_00.mp3", "duration": 4.0, "text": "测试"}}), encoding="utf-8")
+    (d / "script.json").write_text(json.dumps({"shots": [
+        {"id": "s001", "image_prompt": "x", "motion": True,
+         "lines": [{"speaker": "narrator", "text": "测试"}]}]}, ensure_ascii=False), encoding="utf-8")
+    run(ws, "render_novel", "--script", "video/0001/script.json", "--audio-dir", "video/0001/audio",
+        "--images-dir", "video/0001/images", "--clips-dir", "video/0001/clips", "--out", "video/0001/episode.mp4")
+    assert duration(d / "episode.mp4") == pytest.approx(0.25 + 4.0 + 0.18 + 0.45, abs=0.2)
+    assert list((d / "render").glob("s001_*_last.png"))
+    # the clip turns red -> green; 3 s in, a loop would be back on red, a held last frame is green
+    frame = subprocess.run(["ffmpeg", "-v", "error", "-ss", "3", "-i", str(d / "episode.mp4"), "-frames:v", "1",
+                            "-vf", "scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                           capture_output=True, check=True).stdout
+    assert frame[1] > 80 and frame[0] < 80

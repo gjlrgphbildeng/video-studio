@@ -62,6 +62,24 @@ def http_json(url: str, body: dict | None = None) -> dict:
         return json.loads(resp.read())
 
 
+def first_frame(image: Path) -> tuple[bytes, str]:
+    """The shot image as the clip's first frame. Large PNGs exceed some APIs' request
+    limits, so they are sent as a high-quality JPEG when Pillow is available."""
+    if not image.exists():
+        return b"", ""
+    try:
+        import io
+        from PIL import Image
+        img = Image.open(image).convert("RGB")
+        if img.width > 1920:
+            img = img.resize((1920, round(img.height * 1920 / img.width)))
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", quality=92)
+        return buf.getvalue(), "image/jpeg"
+    except ImportError:
+        return image.read_bytes(), "image/png"
+
+
 def render_template(values: dict) -> dict:
     tpl = env("VIDEO_REQUEST_TEMPLATE") or '{"model": "{{model}}", "prompt": "{{prompt}}", "image": "{{image_data_url}}", "duration": {{duration}}}'
     for key, val in values.items():
@@ -109,12 +127,13 @@ def main() -> int:
         if (out / f"{sid}.mp4").exists() or state.get(sid, {}).get("task_id"):
             continue
         image = Path(args.images_dir) / f"{sid}.png"
-        b64 = base64.b64encode(image.read_bytes()).decode() if image.exists() else ""
+        raw, mime = first_frame(image)
+        b64 = base64.b64encode(raw).decode() if raw else ""
         body = render_template({
             "model": env("VIDEO_MODEL"),
             "prompt": shot.get("motion_prompt") or shot["image_prompt"],
             "image_b64": b64,
-            "image_data_url": f"data:image/png;base64,{b64}" if b64 else "",
+            "image_data_url": f"data:{mime};base64,{b64}" if b64 else "",
             "duration": args.duration,
             "width": env_int("VIDEO_WIDTH", 1920),
             "height": env_int("VIDEO_HEIGHT", 1080),

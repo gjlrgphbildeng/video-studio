@@ -177,6 +177,7 @@ def zoompan(camera: str, frames: int, beats: list[float] | None = None) -> str:
         "pan_right": ("1.12", f"(iw-iw/zoom)*on/{n}", cy),
         "pan_left": ("1.12", f"(iw-iw/zoom)*(1-on/{n})", cy),
         "static": ("1.04", cx, cy),
+        "hold": (f"1+0.05*on/{n}", cx, cy),  # continues a clip's last frame (zoom starts at 1)
     }.get(camera, (f"1+0.1*on/{n}", cx, cy))
     width = max(2.0, 0.18 * FPS)
     for t in (beats or [])[:6]:
@@ -184,6 +185,17 @@ def zoompan(camera: str, frames: int, beats: list[float] | None = None) -> str:
         z += f"+0.03*exp(-pow((on-{f})/{width:.1f},2))"
     return (f"scale={W * 2}:{H * 2}:force_original_aspect_ratio=increase,crop={W * 2}:{H * 2},"
             f"zoompan=z='{z}':x='{x}':y='{y}':d={n}:s={W}x{H}:fps={FPS}")
+
+
+def clip_seconds(path: Path) -> float:
+    probe = Path(FF).with_name(Path(FF).name.replace("ffmpeg", "ffprobe"))
+    exe = str(probe) if probe.parent != Path(".") and probe.exists() else (shutil.which("ffprobe") or "ffprobe")
+    out = subprocess.run([exe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                         capture_output=True, text=True)
+    try:
+        return max(0.1, float(out.stdout.strip()))
+    except ValueError:
+        raise RuntimeError(f"读不出视频片段时长：{path}")
 
 
 def srt_time(t: float) -> str:
@@ -213,12 +225,26 @@ def render_shot(shot: dict, timings: dict, image: Path, clip: Path, work: Path) 
         return out, total, cues
 
     cmd = [FF, "-y", "-loglevel", "error"]
+    fit = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS},setsar=1"
     if visual.suffix == ".mp4":
-        cmd += ["-stream_loop", "-1", "-i", str(visual)]
-        vf = f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS},setsar=1[v0]"
+        # A generated clip plays once (never looped: a repeated action looks broken). If the
+        # shot is longer than the clip, its last frame continues as a still with a slow push-in.
+        use = min(clip_seconds(visual), total)
+        rest = total - use
+        cmd += ["-i", str(visual)]
+        if rest > 0.05:
+            last = work / f"{shot['id']}_{sig}_last.png"
+            run([FF, "-y", "-loglevel", "error", "-sseof", "-0.25", "-i", str(visual),
+                 "-update", "1", "-frames:v", "1", str(last)])
+            cmd += ["-framerate", str(FPS), "-i", str(last)]
+            vf = (f"[0:v]{fit},trim=duration={use:.3f},setpts=PTS-STARTPTS[vc];"
+                  f"[1:v]{zoompan('hold', int(rest * FPS) + 2)},setsar=1[vh];[vc][vh]concat=n=2:v=1:a=0[v0]")
+        else:
+            vf = f"[0:v]{fit}[v0]"
     else:
         cmd += ["-framerate", str(FPS), "-i", str(visual)]
         vf = f"[0:v]{zoompan(shot.get('camera', 'push_in'), int(total * FPS) + 2, shot.get('voice_beats'))},setsar=1[v0]"
+    nv = cmd.count("-i")
     for k in keys:
         cmd += ["-i", timings[k]["file"]]
     subs = []
@@ -233,11 +259,11 @@ def render_shot(shot: dict, timings: dict, image: Path, clip: Path, work: Path) 
     parts = [vf]
     prev = "v0"
     for i, (start, end, _) in enumerate(cues):
-        idx = 1 + n + i
+        idx = nv + n + i
         parts.append(f"[{prev}][{idx}:v]overlay=0:0:enable='between(t,{start:.3f},{end:.3f})'[v{i + 1}]")
         prev = f"v{i + 1}"
     for i in range(n):
-        parts.append(f"[{1 + i}:a]aresample=44100,aformat=channel_layouts=stereo,apad=pad_dur={GAP}[a{i}]")
+        parts.append(f"[{nv + i}:a]aresample=44100,aformat=channel_layouts=stereo,apad=pad_dur={GAP}[a{i}]")
     parts.append("".join(f"[a{i}]" for i in range(n)) + f"concat=n={n}:v=0:a=1,"
                  f"adelay={int(LEAD * 1000)}|{int(LEAD * 1000)},apad[aout]")
     cmd += ["-filter_complex", ";".join(parts), "-map", f"[{prev}]", "-map", "[aout]",
