@@ -264,3 +264,22 @@ def test_every_agent_carries_guardrails():
     for name in ("vs-visual-director", "vs-novel-adapter", "vs-producer-novel"):
         body = {s["name"]: s for s in prompts[name]["sections"]}["vs_guardrails"]["content"]
         assert "不得擅自改动" in body and "fix_notes" in body and "因果" in body, name
+
+
+def test_subtitle_wrap_keeps_punctuation_with_its_row():
+    import importlib.util
+    pytest.importorskip("PIL")
+    path = ROOT / "resources" / "script-library" / "vs" / "render_novel" / "render_novel.py"
+    spec = importlib.util.spec_from_file_location("render_novel_wrap", path)
+    rn = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rn)
+    from PIL import Image, ImageDraw
+    draw = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    fnt = rn.font(56)
+    width = draw.textlength("字" * 10, font=fnt)
+    rows = rn.wrap(draw, "一二三四五六七八九十。", fnt, width)
+    assert rows == ["一二三四五六七八九十。"]
+    rows = rn.wrap(draw, "一二三四五六七八九“十一二”", fnt, width)
+    assert all(not r.endswith("“") for r in rows) and "".join(rows) == "一二三四五六七八九“十一二”"
+    rows = rn.wrap(draw, "字" * 25, fnt, width)
+    assert len(rows) == 3 and max(map(len, rows)) - min(map(len, rows)) <= 2

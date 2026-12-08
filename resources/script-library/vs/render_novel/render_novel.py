@@ -96,16 +96,42 @@ def run(cmd: list[str]) -> None:
         raise RuntimeError(f"ffmpeg 失败：{proc.stderr[-800:]}")
 
 
-def wrap(draw: ImageDraw.ImageDraw, text: str, fnt, max_w: int) -> list[str]:
+# Chinese line-breaking rules: closing punctuation never starts a row (it hangs
+# past the margin instead), opening quotes/brackets never end one.
+NO_LINE_START = set("，。、；：？！…—）》」』】〉”’,.;:?!)]}%")
+NO_LINE_END = set("（《「『【〈“‘([{")
+
+
+def _greedy(draw: ImageDraw.ImageDraw, text: str, fnt, width: float) -> list[str]:
     lines, cur = [], ""
     for ch in text:
-        if draw.textlength(cur + ch, font=fnt) > max_w and cur:
-            lines.append(cur)
-            cur = ch
+        if cur and ch not in NO_LINE_START and draw.textlength(cur + ch, font=fnt) > width:
+            carry = ""
+            while cur and cur[-1] in NO_LINE_END:
+                carry, cur = cur[-1] + carry, cur[:-1]
+            if cur:
+                lines.append(cur)
+            cur = carry + ch
         else:
             cur += ch
     if cur:
         lines.append(cur)
+    return lines
+
+
+def wrap(draw: ImageDraw.ImageDraw, text: str, fnt, max_w: int) -> list[str]:
+    """Wrap a subtitle into as few rows as fit max_w, with the rows balanced in
+    length (no short widow row) and the punctuation rules above."""
+    lines = _greedy(draw, text, fnt, max_w)
+    if len(lines) < 2:
+        return lines
+    step = max(4.0, draw.textlength("字", font=fnt) / 2)
+    width = draw.textlength(text, font=fnt) / len(lines)
+    while width < max_w:
+        trial = _greedy(draw, text, fnt, width)
+        if len(trial) <= len(lines):
+            return trial
+        width += step
     return lines
 
 
