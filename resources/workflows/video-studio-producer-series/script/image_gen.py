@@ -597,6 +597,18 @@ def portrait_refs(bible: dict, folder: Path) -> tuple[dict[str, str], dict[str, 
     return canon, refs
 
 
+def location_refs(bible: dict) -> dict[str, Path]:
+    """locations[].ref: one approved picture of the place (relative to the workspace), sent with
+    every shot set there so the layout, spacing and surroundings stay the same between shots."""
+    refs = {}
+    for l in bible.get("locations", []):
+        if isinstance(l, dict) and l.get("name") and l.get("ref"):
+            p = Path(str(l["ref"]))
+            if p.is_file():
+                refs[str(l["name"]).strip()] = p
+    return refs
+
+
 CLOSE_UP = re.compile(r"^\s*(大特写|特写|近景)")
 
 
@@ -624,6 +636,8 @@ def mode_shots(args) -> tuple[int, int, list[str]]:
               for l in bible.get("locations", []) if isinstance(l, dict) and l.get("name")}
     use_refs = env("IMAGE_USE_PORTRAITS", "true").lower() not in ("0", "false", "no", "off")
     canon, portraits = portrait_refs(bible, Path(args.portraits)) if use_refs else ({}, {})
+    use_place_refs = env("IMAGE_USE_LOCATION_REFS", "true").lower() not in ("0", "false", "no", "off")
+    place_refs = location_refs(bible) if use_place_refs else {}
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     jobs = []
@@ -632,16 +646,21 @@ def mode_shots(args) -> tuple[int, int, list[str]]:
         if path.exists():
             continue
         cast = "；".join(dict.fromkeys(looks[c] for c in shot.get("characters", []) if c in looks))
+        loc = str(shot.get("location") or "").strip()
+        place_ref = place_refs.get(loc)
         names = [n for n in dict.fromkeys(canon[c] for c in shot.get("characters", []) if c in canon)
-                 if n in portraits][:MAX_REFS]
-        refs = [portraits[n] for n in names]
-        place = places.get(str(shot.get("location") or "").strip(), "")
+                 if n in portraits][:MAX_REFS - (1 if place_ref else 0)]
+        refs = [portraits[n] for n in names] + ([place_ref] if place_ref else [])
+        place = places.get(loc, "")
         required = required_texts(shot)
         prompt = "。".join(p.strip().rstrip("。") for p in [
             bible.get("style", ""),
             f"人物设定（保持一致）：{cast}" if cast else "",
-            (f"参考图依次是：{'、'.join(names)}。人物的脸、发型和服装与对应参考图保持一致；"
-             "参考图只决定人物外貌，构图、场景、动作和表情按下面的画面描述，不要照搬参考图的背景和姿势") if refs else "",
+            (f"参考图依次是：{'、'.join(names + (['场景'] if place_ref else []))}。人物的脸、发型和服装与对应参考图保持一致；"
+             "人物参考图只决定人物外貌，构图、场景、动作和表情按下面的画面描述，不要照搬人物参考图的背景和姿势") if names else "",
+            (f"{'最后一张是' if names else '参考图是'}场景参考图（{loc}）：建筑结构、各部分的左右位置和间距、地面、"
+             "周围房屋和弄堂走向都和它保持一致，像同一个地方换了机位；景别和角度按下面的画面描述；"
+             "场景参考图里的人物一律不要画进来，画面里只出现下面描述的人物") if place_ref else "",
             scene_line(shot, place),
             f"画面：{shot['image_prompt']}",
             f"表情与情绪（依据配音语气）：{shot['voice_expression']}" if shot.get("voice_expression") else "",

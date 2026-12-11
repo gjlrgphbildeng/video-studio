@@ -114,6 +114,11 @@
       "default": true,
       "description": "生成镜头时，把出场角色的定妆图（meta/portraits/01_角色名.png 等）作为参考图一起发送，让人物长相和服装保持一致。Seedream 第一张参考图免费；OpenAI 会改走 /images/edits 并按输入图片计费。"
     },
+    "IMAGE_USE_LOCATION_REFS": {
+      "type": "boolean",
+      "default": true,
+      "description": "视觉圣经里的场景写了 ref（一张定稿场景图）时，生成该场景的镜头会把这张图作为场景参考一起发送，让建筑布局、间距和周围环境在各镜头之间保持一致。"
+    },
     "IMAGE_PROP_TEXT": {
       "type": "string",
       "enum": [

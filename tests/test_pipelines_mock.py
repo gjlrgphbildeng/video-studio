@@ -386,6 +386,42 @@ def test_image_gen_seedream_sends_portrait_refs(tmp_path: Path):
     assert "image" not in bodies["空弄堂"] and "参考图" not in bodies["空弄堂"]["prompt"]
 
 
+def test_image_gen_sends_location_ref_last(tmp_path: Path):
+    from PIL import Image as _Image
+    _shots_workspace(tmp_path)
+    bible_path = tmp_path / "meta/visual_bible.json"
+    bible = json.loads(bible_path.read_text(encoding="utf-8"))
+    bible["locations"][0]["ref"] = "meta/locations/烟纸店.png"
+    bible_path.write_text(json.dumps(bible, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "meta/locations").mkdir()
+    _Image.new("RGB", (1536, 1024), (90, 90, 100)).save(tmp_path / "meta/locations/烟纸店.png")
+    script_path = tmp_path / "video/0001/script.json"
+    script = json.loads(script_path.read_text(encoding="utf-8"))
+    script["shots"][1]["characters"] = ["小陆", "老周"]
+    script_path.write_text(json.dumps(script, ensure_ascii=False), encoding="utf-8")
+
+    def bodies(extra):
+        srv, seen = _fake_image_api()
+        try:
+            _run_image_gen(tmp_path, {"IMAGE_PROVIDER": "seedream", "IMAGE_MODEL": "seedream-test",
+                                      "IMAGE_API_BASE": f"http://127.0.0.1:{srv.server_port}/api/v3", **extra})
+        finally:
+            srv.shutdown()
+        out = {json.loads(r["body"])["prompt"].split("画面：")[1].split("。")[0]: json.loads(r["body"]) for r in seen}
+        for p in (tmp_path / "video/0001/images").glob("*.png"):
+            p.unlink()
+        return out
+
+    on = bodies({})
+    shop = on["小陆在烟纸店"]
+    assert len(shop["image"]) == 2  # 周维德's portrait, then the place
+    assert "参考图依次是：周维德、场景" in shop["prompt"]
+    assert "最后一张是场景参考图（烟纸店）" in shop["prompt"] and "场景参考图里的人物一律不要画进来" in shop["prompt"]
+    assert len(on["老周在弄堂口"]["image"]) == 1 and "场景参考图" not in on["老周在弄堂口"]["prompt"]
+    off = bodies({"IMAGE_USE_LOCATION_REFS": "false"})
+    assert len(off["小陆在烟纸店"]["image"]) == 1 and "场景参考图" not in off["小陆在烟纸店"]["prompt"]
+
+
 def test_image_gen_openai_uses_edits_only_with_refs(tmp_path: Path):
     srv, seen = _fake_image_api()
     try:
