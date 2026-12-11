@@ -167,8 +167,14 @@ def title_card(title: str, bg: Path | None, path: Path) -> None:
     img.save(path)
 
 
+def beat_punch_enabled() -> bool:
+    return os.environ.get("VS_BEAT_PUNCH", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def zoompan(camera: str, frames: int, beats: list[float] | None = None) -> str:
-    """Slow camera move; stressed syllables from voice_cues add a soft punch-in (gaussian bump)."""
+    """Slow camera move. With VS_BEAT_PUNCH on, stressed syllables from voice_cues add a
+    quick punch-in (gaussian bump); it is off by default because on a still image the
+    sudden zoom pulses read as the picture jumping."""
     n = max(frames, 1)
     cx, cy = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
     z, x, y = {
@@ -180,7 +186,7 @@ def zoompan(camera: str, frames: int, beats: list[float] | None = None) -> str:
         "hold": (f"1+0.05*on/{n}", cx, cy),  # continues a clip's last frame (zoom starts at 1)
     }.get(camera, (f"1+0.1*on/{n}", cx, cy))
     width = max(2.0, 0.18 * FPS)
-    for t in (beats or [])[:6]:
+    for t in (beats or [])[:6] if beat_punch_enabled() else []:
         f = int((t + LEAD) * FPS)
         z += f"+0.03*exp(-pow((on-{f})/{width:.1f},2))"
     return (f"scale={W * 2}:{H * 2}:force_original_aspect_ratio=increase,crop={W * 2}:{H * 2},"

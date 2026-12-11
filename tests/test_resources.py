@@ -283,3 +283,16 @@ def test_subtitle_wrap_keeps_punctuation_with_its_row():
     assert all(not r.endswith("“") for r in rows) and "".join(rows) == "一二三四五六七八九“十一二”"
     rows = rn.wrap(draw, "字" * 25, fnt, width)
     assert len(rows) == 3 and max(map(len, rows)) - min(map(len, rows)) <= 2
+
+
+def test_beat_punch_is_off_unless_enabled(monkeypatch):
+    import importlib.util
+    pytest.importorskip("PIL")
+    path = ROOT / "resources" / "script-library" / "vs" / "render_novel" / "render_novel.py"
+    spec = importlib.util.spec_from_file_location("render_novel_punch", path)
+    rn = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rn)
+    monkeypatch.delenv("VS_BEAT_PUNCH", raising=False)
+    assert "exp(" not in rn.zoompan("static", 100, [0.5, 1.5])
+    monkeypatch.setenv("VS_BEAT_PUNCH", "true")
+    assert "exp(" in rn.zoompan("static", 100, [0.5, 1.5])

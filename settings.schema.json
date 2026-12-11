@@ -6,6 +6,11 @@
       "default": false,
       "description": "离线演示模式：不调用任何外部 API，图片用内置画风、配音用静音占位。用于先跑通流程。"
     },
+    "VS_BEAT_PUNCH": {
+      "type": "boolean",
+      "default": false,
+      "description": "渲染时在配音重音处给静帧加一下快速推近（“重音冲击”）。默认关闭：静帧上忽然一推一回，看起来像画面在跳。"
+    },
     "MEDIA_PYTHON": {
       "type": "string",
       "default": "",
