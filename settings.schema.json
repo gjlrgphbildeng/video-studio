@@ -163,7 +163,7 @@
     "VIDEO_MODEL": {
       "type": "string",
       "default": "",
-      "description": "视频模型名，填入模板的 {{model}}。runninghub 下是接口路径里的模型段，留空 = seedance-v1.5-pro（即 /openapi/v2/seedance-v1.5-pro/image-to-video）。"
+      "description": "视频模型名，填入模板的 {{model}}。runninghub 下是接口路径里的模型段，留空 = rhart-video/sparkvideo-2.0-mini（Seedance 2.0 mini，即 /openapi/v2/rhart-video/sparkvideo-2.0-mini/image-to-video；1.5 pro 已停止服务）。"
     },
     "VIDEO_ID_PATH": {
       "type": "string",

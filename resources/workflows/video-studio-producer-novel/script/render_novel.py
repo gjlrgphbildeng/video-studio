@@ -234,8 +234,10 @@ def render_shot(shot: dict, timings: dict, image: Path, clip: Path, work: Path) 
         cmd += ["-i", str(visual)]
         if rest > 0.05:
             last = work / f"{shot['id']}_{sig}_last.png"
-            run([FF, "-y", "-loglevel", "error", "-sseof", "-0.25", "-i", str(visual),
-                 "-update", "1", "-frames:v", "1", str(last)])
+            # -update 1 without -frames:v keeps overwriting the image, so it ends as the
+            # clip's true last frame (seeking 0.25 s back and taking one frame would rewind).
+            run([FF, "-y", "-loglevel", "error", "-sseof", "-0.5", "-i", str(visual),
+                 "-update", "1", str(last)])
             cmd += ["-framerate", str(FPS), "-i", str(last)]
             vf = (f"[0:v]{fit},trim=duration={use:.3f},setpts=PTS-STARTPTS[vc];"
                   f"[1:v]{zoompan('hold', int(rest * FPS) + 2)},setsar=1[vh];[vc][vh]concat=n=2:v=1:a=0[v0]")

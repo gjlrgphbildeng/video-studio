@@ -11,7 +11,8 @@ VIDEO_PROVIDER=generic-async  -> for each motion shot:
   poll a POST with that JSON (with {task_id}) instead of a GET.
 VIDEO_PROVIDER=runninghub     -> generic-async preset for RunningHub's standard model API
     (VIDEO_API_BASE, default https://www.runninghub.cn; VIDEO_MODEL, default
-    seedance-v1.5-pro -> POST /openapi/v2/{model}/image-to-video, poll /openapi/v2/query).
+    rhart-video/sparkvideo-2.0-mini (Seedance 2.0 mini; 1.5 pro was discontinued)
+    -> POST /openapi/v2/{model}/image-to-video, poll /openapi/v2/query).
     Any VIDEO_* setting given explicitly overrides the preset.
 
 Cost safety: the task id of every submitted shot is stored in clips/state.json
@@ -38,7 +39,7 @@ from pathlib import Path
 PRESET: dict[str, str] = {}
 RUNNINGHUB = {
     "VIDEO_API_BASE": "https://www.runninghub.cn",
-    "VIDEO_MODEL": "seedance-v1.5-pro",
+    "VIDEO_MODEL": "rhart-video/sparkvideo-2.0-mini",
     "VIDEO_SUBMIT_URL": "{base}/openapi/v2/{model}/image-to-video",
     "VIDEO_STATUS_URL": "{base}/openapi/v2/query",
     "VIDEO_STATUS_BODY": '{"taskId": "{task_id}"}',
@@ -51,9 +52,8 @@ RUNNINGHUB = {
     "VIDEO_RESULT_PATH": "results.0.url",
     "VIDEO_ERROR_PATH": "errorMessage",
     "VIDEO_COST_PATH": "usage.consumeMoney",
-    "VIDEO_REQUEST_TEMPLATE": '{"prompt": "{{prompt}}", "firstImageUrl": "{{image_url}}", "aspectRatio": "16:9", '
-                              '"duration": "{{duration}}", "resolution": "720p", "generateAudio": "false", '
-                              '"cameraFixed": "false"}',
+    "VIDEO_REQUEST_TEMPLATE": '{"prompt": "{{prompt}}", "firstFrameUrl": "{{image_url}}", "ratio": "16:9", '
+                              '"duration": "{{duration}}", "resolution": "720p", "generateAudio": false}',
 }
 
 

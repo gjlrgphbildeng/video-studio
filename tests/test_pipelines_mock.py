@@ -674,7 +674,7 @@ def test_video_gen_runninghub_preset(tmp_path: Path):
                 seen["upload_ct"] = self.headers["Content-Type"]
                 seen["upload_jpeg"] = b"\xff\xd8" in body
                 self._send({"code": 200, "data": {"download_url": f"http://127.0.0.1:{port}/in/frame.jpg"}})
-            elif self.path == "/openapi/v2/seedance-v1.5-pro/image-to-video":
+            elif self.path == "/openapi/v2/rhart-video/sparkvideo-2.0-mini/image-to-video":
                 seen["submit"] = json.loads(body)
                 self._send({"taskId": "t-1", "status": "RUNNING"})
             elif self.path == "/openapi/v2/query":
@@ -712,8 +712,33 @@ def test_video_gen_runninghub_preset(tmp_path: Path):
         srv.shutdown()
     assert (tmp_path / "clips/s001.mp4").read_bytes() == clip_bytes
     assert seen["auth"] == "Bearer k" and seen["upload_jpeg"]
-    assert seen["submit"] == {"prompt": "车动了", "firstImageUrl": f"http://127.0.0.1:{port}/in/frame.jpg",
-                              "aspectRatio": "16:9", "duration": "5", "resolution": "720p",
-                              "generateAudio": "false", "cameraFixed": "false"}
+    assert seen["submit"] == {"prompt": "车动了", "firstFrameUrl": f"http://127.0.0.1:{port}/in/frame.jpg",
+                              "ratio": "16:9", "duration": "5", "resolution": "720p", "generateAudio": False}
     state = json.loads((tmp_path / "clips/state.json").read_text(encoding="utf-8"))
     assert state["s001"]["cost"] == "0.5"
+
+
+def test_render_hold_starts_from_the_clip_true_last_frame(tmp_path: Path):
+    """The still that continues a short clip is its very last frame, so the cut into
+    the hold does not jump back in time."""
+    d = tmp_path / "video/0001"
+    for sub in ("audio", "images", "clips"):
+        (d / sub).mkdir(parents=True)
+    from PIL import Image
+    Image.new("RGB", (640, 360)).save(d / "images/s001.png")
+    ff = ["ffmpeg", "-v", "error", "-y"]
+    subprocess.run(ff + ["-f", "lavfi", "-i", "sine=f=300:d=4", "-c:a", "libmp3lame",
+                         str(d / "audio/s001_00.mp3")], check=True)
+    # a clip whose brightness ramps up every frame: any rewind shows as a darker hold
+    subprocess.run(ff + ["-f", "lavfi", "-i", "color=c=black:s=320x180:r=15:d=2",
+                         "-vf", "format=yuv420p,geq=lum='T*60':cb=128:cr=128", "-pix_fmt", "yuv420p",
+                         str(d / "clips/s001.mp4")], check=True)
+    (d / "audio/timings.json").write_text(json.dumps(
+        {"s001_00": {"file": "video/0001/audio/s001_00.mp3", "duration": 4.0, "text": "x"}}), encoding="utf-8")
+    (d / "script.json").write_text(json.dumps({"shots": [
+        {"id": "s001", "image_prompt": "x", "lines": [{"speaker": "narrator", "text": "x"}]}]}), encoding="utf-8")
+    run(tmp_path, "render_novel", "--script", "video/0001/script.json", "--audio-dir", "video/0001/audio",
+        "--images-dir", "video/0001/images", "--clips-dir", "video/0001/clips", "--out", "video/0001/episode.mp4")
+    last = next((d / "render").glob("s001_*_last.png"))
+    lum = Image.open(last).convert("L").getpixel((160, 90))
+    assert lum >= 112, lum  # the clip's final frame (t~1.93 s, ~116), not one 0.25 s earlier (~102)
